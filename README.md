@@ -30,11 +30,11 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 
 - Alle Anbieter in einem modernen Glassmorphism-Dashboard
 - Echte API-Abfragen wo möglich + Key-Validierung
-- **Remote AI-Server-Tab**: Beliebige Ollama-Server (IP/Hostname + Port) hinterlegen und live sehen:
-  - Online/Offline-Status
-  - Anzahl installierter & laufender Modelle
-  - VRAM-Verbrauch der laufenden Modelle
-  - Liste der aktuell geladenen Modelle mit Größe
+- **Remote AI-Server-Tab** mit optionalem SSH:
+  - Ollama-Status, laufende Modelle, VRAM
+  - **GPU-Auslastung** (nvidia-smi: Util %, VRAM used/total)
+  - **CPU-Load** und **RAM-Auslastung**
+  - Liste relevanter KI-Prozesse (ollama, vllm, python, llama.cpp …)
 - Kosten-Prognose pro Anbieter
 - Budgets mit Fortschrittsbalken + mehrstufige Alerts
 - Historische Daten + Trend-Charts
@@ -53,4 +53,5 @@ npm install
 npm run electron:dev
 ```
 
-Im Reiter **Remote AI / Server** einfach Name + Host (z. B. `192.168.1.50`) + Port (Standard 11434) eintragen.
+Im Reiter **Remote AI / Server** Name + Host + Port eintragen.  
+Optional SSH-User + Passwort oder Key-Pfad für GPU-/System-Infos.
