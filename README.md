@@ -1,46 +1,21 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools.
-
-## Unterstützte Anbieter & Tools
-
-| Anbieter | Status | Hinweis |
-|----------|--------|---------|
-| OpenAI | Echt | Admin Key → Kosten |
-| Anthropic / Claude | Echt | Admin Key → Kosten |
-| xAI / Grok | Echt | Management Key + Team-ID |
-| Google Gemini | Hinweis | Cloud Billing |
-| Mistral AI | Echt | Admin API |
-| OpenRouter | Echt | Key-Info / Credits |
-| Groq | Key-Check | Key gültig |
-| Together AI | Echt | Org-Billing |
-| Cohere | Key-Check | Key gültig |
-| Perplexity | Key-Check | Key gültig |
-| DeepSeek | Echt | Balance API |
-| Fireworks AI | Key-Check | Key gültig |
-| ElevenLabs | Echt | Characters |
-| Azure OpenAI | Hinweis | Resource + Deployment |
-| Stability AI | Echt | Balance API |
-| Replicate | Account-Info | Key gültig |
-| Hugging Face | Key-Check | Whoami |
-| AI21 Labs | Key-Check | Key gültig |
-| **Ollama (lokal)** | **Echt** | Modelle + laufende Instanzen |
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring und starker Absicherung.
 
 ## Features
 
-- Alle Anbieter in einem modernen Glassmorphism-Dashboard
+- Alle gängigen Anbieter in einem modernen Glassmorphism-Dashboard
 - Echte API-Abfragen wo möglich + Key-Validierung
-- **Remote AI-Server-Tab** mit optionalem SSH:
-  - Ollama-Status, laufende Modelle, VRAM
-  - **GPU-Auslastung** (nvidia-smi: Util %, VRAM used/total)
-  - **CPU-Load** und **RAM-Auslastung**
-  - Liste relevanter KI-Prozesse (ollama, vllm, python, llama.cpp …)
-- Kosten-Prognose pro Anbieter
-- Budgets mit Fortschrittsbalken + mehrstufige Alerts
-- Historische Daten + Trend-Charts
-- System-Tray + Auto-Refresh
-- Desktop-Benachrichtigungen
-- CSV-Export
+- **Remote AI-Server** (Ollama + SSH):
+  - Laufende Modelle, VRAM, GPU-Auslastung (nvidia-smi), CPU-Load, RAM, KI-Prozesse
+  - Funktioniert über lokale IPs, **Tailscale** oder **Cloudflare Tunnel**
+- **Sicherheit**:
+  - Optionaler Master-Passwort-Schutz mit lokaler Verschlüsselung aller Keys und SSH-Daten
+  - Auto-Lock nach Inaktivität
+  - App-Sperrbildschirm
+- **Netzwerk-Status**: Erkennung von Tailscale, Cloudflare WARP und VPN-Interfaces
+- Kosten-Prognose, Budgets mit Alerts, historische Charts
+- System-Tray, Auto-Refresh, CSV-Export, Einstellungen-Export/Import
 - Light/Dark Theme
 - Lokal-first (electron-store)
 
@@ -53,5 +28,10 @@ npm install
 npm run electron:dev
 ```
 
-Im Reiter **Remote AI / Server** Name + Host + Port eintragen.  
-Optional SSH-User + Passwort oder Key-Pfad für GPU-/System-Infos.
+## Empfohlene Absicherung für Remote-Server
+
+1. **Tailscale** (am einfachsten): Installieren, Server im Tailscale-Netz erreichen, Host als Tailscale-IP oder MagicDNS eintragen.
+2. **Cloudflare Tunnel / Zero Trust**: Ollama hinter Cloudflare Tunnel legen und den Cloudflare-Hostnamen verwenden.
+3. Master-Passwort in der App setzen → alle sensiblen Daten werden lokal verschlüsselt.
+
+Im Reiter **Sicherheit & Netzwerk** siehst du den aktuellen Status von Tailscale und Cloudflare WARP.
