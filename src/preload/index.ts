@@ -30,10 +30,14 @@ contextBridge.exposeInMainWorld('api', {
   exportSettings: () => ipcRenderer.invoke('export-settings'),
   importSettings: (json: string) => ipcRenderer.invoke('import-settings', json),
 
-  // Team
   getTeams: () => ipcRenderer.invoke('get-teams'),
   createTeam: (name: string) => ipcRenderer.invoke('create-team', name),
   addTeamMember: (data: any) => ipcRenderer.invoke('add-team-member', data),
   updateTeamMember: (data: any) => ipcRenderer.invoke('update-team-member', data),
   removeTeamMember: (data: any) => ipcRenderer.invoke('remove-team-member', data),
+
+  getSyncSettings: () => ipcRenderer.invoke('get-sync-settings'),
+  saveSyncSettings: (s: any) => ipcRenderer.invoke('save-sync-settings', s),
+  syncPull: () => ipcRenderer.invoke('sync-pull'),
+  syncPush: () => ipcRenderer.invoke('sync-push'),
 })
