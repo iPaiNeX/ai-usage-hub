@@ -1,45 +1,60 @@
-import { useState, useEffect } from 'react'
-import { Settings, RefreshCw, Plus, Activity } from 'lucide-react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { useState, useEffect, useMemo } from 'react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle } from 'lucide-react'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 const providers = [
-  { id: 'openai', name: 'OpenAI / ChatGPT', color: 'bg-green-500' },
-  { id: 'anthropic', name: 'Anthropic / Claude', color: 'bg-orange-500' },
-  { id: 'xai', name: 'xAI / Grok', color: 'bg-blue-500' },
-]
-
-const demoChartData = [
-  { day: 'Mon', openai: 12, anthropic: 8, xai: 5 },
-  { day: 'Tue', openai: 15, anthropic: 10, xai: 7 },
-  { day: 'Wed', openai: 9, anthropic: 14, xai: 6 },
-  { day: 'Thu', openai: 18, anthropic: 11, xai: 9 },
-  { day: 'Fri', openai: 14, anthropic: 13, xai: 8 },
-  { day: 'Sat', openai: 7, anthropic: 5, xai: 4 },
-  { day: 'Sun', openai: 11, anthropic: 9, xai: 6 },
+  { id: 'openai', name: 'OpenAI', color: '#10b981', bg: 'bg-green-500' },
+  { id: 'anthropic', name: 'Anthropic / Claude', color: '#f97316', bg: 'bg-orange-500' },
+  { id: 'xai', name: 'xAI / Grok', color: '#3b82f6', bg: 'bg-blue-500' },
 ]
 
 export default function App() {
   const [keys, setKeys] = useState<Record<string, string>>({})
+  const [teamIds, setTeamIds] = useState<Record<string, string>>({})
+  const [budgets, setBudgets] = useState<Record<string, number>>({})
   const [usage, setUsage] = useState<any[]>([])
+  const [history, setHistory] = useState<any[]>([])
   const [showSettings, setShowSettings] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [dark, setDark] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    // Load keys
-    window.api?.getKeys().then(setKeys)
-    refreshAll()
+    const init = async () => {
+      const k = await window.api?.getKeys() || {}
+      setKeys(k)
+      const b = await window.api?.getBudgets() || {}
+      setBudgets(b)
+      const h = await window.api?.getHistory() || []
+      setHistory(h)
+      const theme = await window.api?.getTheme()
+      setDark(theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches))
+      refreshAll(k)
+    }
+    init()
+    window.api?.onRefresh(() => refreshAll())
   }, [])
 
-  const refreshAll = async () => {
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    window.api?.saveTheme(dark ? 'dark' : 'light')
+  }, [dark])
+
+  const refreshAll = async (currentKeys = keys) => {
     setLoading(true)
+    setErrors({})
     const results = await Promise.all(
       providers.map(async (p) => {
-        const key = keys[p.id] || ''
-        const data = await window.api?.fetchUsage(p.id, key)
+        const key = currentKeys[p.id] || ''
+        const extra = p.id === 'xai' ? { teamId: teamIds[p.id] } : undefined
+        const data = await window.api?.fetchUsage(p.id, key, extra)
+        if (data?.error) setErrors(prev => ({ ...prev, [p.id]: data.error }))
         return { ...p, ...data }
       })
     )
     setUsage(results)
+    const h = await window.api?.getHistory() || []
+    setHistory(h)
     setLoading(false)
   }
 
@@ -49,16 +64,57 @@ export default function App() {
     window.api?.saveKeys(newKeys)
   }
 
+  const saveBudget = (provider: string, value: string) => {
+    const num = parseFloat(value) || 0
+    const newB = { ...budgets, [provider]: num }
+    setBudgets(newB)
+    window.api?.saveBudgets(newB)
+  }
+
+  const sortedUsage = useMemo(() => {
+    return [...usage].sort((a, b) => {
+      const aPct = a.spent && budgets[a.id] ? a.spent / budgets[a.id] : 0
+      const bPct = b.spent && budgets[b.id] ? b.spent / budgets[b.id] : 0
+      return bPct - aPct
+    })
+  }, [usage, budgets])
+
+  const chartData = useMemo(() => {
+    const byDay: Record<string, any> = {}
+    history.slice(-30).forEach((h: any) => {
+      const day = new Date(h.timestamp).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' })
+      if (!byDay[day]) byDay[day] = { day }
+      byDay[day][h.provider] = (byDay[day][h.provider] || 0) + (h.spent || 0)
+    })
+    return Object.values(byDay)
+  }, [history])
+
+  const exportCSV = async () => {
+    const csv = await window.api?.exportCSV()
+    const blob = new Blob([csv], { type: 'text/csv' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'ai-usage-history.csv'
+    a.click()
+  }
+
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-6 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
       <header className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-3">
           <Activity className="w-8 h-8 text-indigo-500" />
           <h1 className="text-3xl font-bold tracking-tight">AI Usage Hub</h1>
         </div>
         <div className="flex gap-2">
+          <button onClick={() => setDark(!dark)} className="p-2 bg-white dark:bg-slate-800 rounded-xl shadow hover:shadow-md">
+            {dark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+          <button onClick={exportCSV} className="p-2 bg-white dark:bg-slate-800 rounded-xl shadow hover:shadow-md" title="CSV exportieren">
+            <Download className="w-5 h-5" />
+          </button>
           <button
-            onClick={refreshAll}
+            onClick={() => refreshAll()}
             className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 rounded-xl shadow hover:shadow-md transition"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -75,71 +131,117 @@ export default function App() {
 
       {showSettings && (
         <div className="mb-8 p-6 bg-white dark:bg-slate-900 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700">
-          <h2 className="text-xl font-semibold mb-4">API Keys (Admin / Management Keys)</h2>
-          <div className="grid gap-4 md:grid-cols-3">
+          <h2 className="text-xl font-semibold mb-4">Einstellungen</h2>
+          <div className="grid gap-6 md:grid-cols-3">
             {providers.map((p) => (
-              <div key={p.id}>
-                <label className="block text-sm font-medium mb-1">{p.name}</label>
-                <input
-                  type="password"
-                  value={keys[p.id] || ''}
-                  onChange={(e) => saveKey(p.id, e.target.value)}
-                  placeholder="Admin Key einfügen"
-                  className="w-full px-3 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-600"
-                />
+              <div key={p.id} className="space-y-3">
+                <h3 className="font-medium">{p.name}</h3>
+                <div>
+                  <label className="block text-sm mb-1">Admin / Management Key</label>
+                  <input
+                    type="password"
+                    value={keys[p.id] || ''}
+                    onChange={(e) => saveKey(p.id, e.target.value)}
+                    placeholder="Key einfügen"
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-600"
+                  />
+                </div>
+                {p.id === 'xai' && (
+                  <div>
+                    <label className="block text-sm mb-1">Team-ID</label>
+                    <input
+                      value={teamIds[p.id] || ''}
+                      onChange={(e) => setTeamIds({ ...teamIds, [p.id]: e.target.value })}
+                      placeholder="team_..."
+                      className="w-full px-3 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-600"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-sm mb-1">Monatliches Budget ($)</label>
+                  <input
+                    type="number"
+                    value={budgets[p.id] || ''}
+                    onChange={(e) => saveBudget(p.id, e.target.value)}
+                    placeholder="z.B. 100"
+                    className="w-full px-3 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-600"
+                  />
+                </div>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-sm text-slate-500">
-            Nur Admin- oder Management-Keys speichern. Die Keys bleiben lokal auf deinem Gerät.
-          </p>
+          <p className="mt-4 text-sm text-slate-500">Keys bleiben lokal. Bei 80 % Budget wird eine Benachrichtigung gezeigt.</p>
         </div>
       )}
 
       <div className="grid gap-6 md:grid-cols-3 mb-8">
-        {usage.map((u) => (
-          <div key={u.id} className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-6 border border-slate-200 dark:border-slate-700">
-            <div className="flex items-center gap-3 mb-4">
-              <div className={`w-3 h-3 rounded-full ${u.color}`} />
-              <h3 className="font-semibold text-lg">{u.name}</h3>
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Verbraucht</span>
-                <span className="font-medium">${u.spent?.toFixed(2) || '–'}</span>
+        {sortedUsage.map((u) => {
+          const budget = budgets[u.id] || 0
+          const pct = budget > 0 && u.spent ? Math.min(100, (u.spent / budget) * 100) : 0
+          const remaining = budget > 0 ? Math.max(0, budget - (u.spent || 0)) : null
+          const isHigh = pct >= 80
+          return (
+            <div key={u.id} className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-6 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className={`w-3 h-3 rounded-full ${u.bg}`} />
+                  <h3 className="font-semibold text-lg">{u.name}</h3>
+                </div>
+                {errors[u.id] && <AlertCircle className="w-5 h-5 text-red-500" title={errors[u.id]} />}
               </div>
-              <div className="flex justify-between text-sm">
-                <span>Noch übrig</span>
-                <span className="font-medium text-green-600">${u.remaining?.toFixed(2) || '–'}</span>
+              {errors[u.id] && <p className="text-xs text-red-500 mb-2">{errors[u.id]}</p>}
+              <div className="space-y-1 mb-4">
+                <div className="flex justify-between items-end">
+                  <span className="text-sm text-slate-500">Noch übrig</span>
+                  <span className={`text-2xl font-bold ${isHigh ? 'text-red-500' : 'text-green-600'}`}>
+                    {remaining !== null ? `$${remaining.toFixed(2)}` : '–'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span>Verbraucht</span>
+                  <span className="font-medium">${u.spent?.toFixed(2) || '0.00'}</span>
+                </div>
+                {budget > 0 && (
+                  <div className="flex justify-between text-sm text-slate-500">
+                    <span>Budget</span>
+                    <span>${budget}</span>
+                  </div>
+                )}
               </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 mt-3">
+              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3">
                 <div
-                  className="bg-indigo-500 h-2.5 rounded-full"
-                  style={{ width: `${Math.min(100, ((u.spent || 0) / ((u.spent || 0) + (u.remaining || 100))) * 100)}%` }}
+                  className={`h-3 rounded-full transition-all ${isHigh ? 'bg-red-500' : 'bg-indigo-500'}`}
+                  style={{ width: `${pct}%` }}
                 />
               </div>
+              <p className="text-xs text-slate-400 mt-2">Aktualisiert: {u.lastUpdated ? new Date(u.lastUpdated).toLocaleTimeString() : '–'}</p>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-6 border border-slate-200 dark:border-slate-700">
-        <h2 className="text-xl font-semibold mb-4">Verbrauch der letzten 7 Tage</h2>
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={demoChartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="day" />
-            <YAxis />
-            <Tooltip />
-            <Line type="monotone" dataKey="openai" stroke="#10b981" strokeWidth={2} />
-            <Line type="monotone" dataKey="anthropic" stroke="#f97316" strokeWidth={2} />
-            <Line type="monotone" dataKey="xai" stroke="#3b82f6" strokeWidth={2} />
-          </LineChart>
-        </ResponsiveContainer>
+        <h2 className="text-xl font-semibold mb-4">Verbrauchstrend (letzte Einträge)</h2>
+        {chartData.length > 0 ? (
+          <ResponsiveContainer width="100%" height={320}>
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="day" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              {providers.map(p => (
+                <Line key={p.id} type="monotone" dataKey={p.id} stroke={p.color} strokeWidth={2} name={p.name} />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="text-center text-slate-500 py-12">Noch keine historischen Daten. Aktualisiere mehrmals, um den Trend zu sehen.</p>
+        )}
       </div>
 
       <footer className="mt-8 text-center text-sm text-slate-500">
-        AI Usage Hub · Lokal · Erweiterbar für zukünftige Anbieter · Inspiriert von Tokenmeter, ModelMeter & mehr
+        AI Usage Hub · Lokal-first · System-Tray · Alerts bei 80 % · CSV-Export · Erweiterbar
       </footer>
     </div>
   )

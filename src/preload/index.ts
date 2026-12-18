@@ -3,5 +3,12 @@ import { contextBridge, ipcRenderer } from 'electron'
 contextBridge.exposeInMainWorld('api', {
   getKeys: () => ipcRenderer.invoke('get-keys'),
   saveKeys: (keys: any) => ipcRenderer.invoke('save-keys', keys),
-  fetchUsage: (provider: string, key: string) => ipcRenderer.invoke('fetch-usage', provider, key),
+  getBudgets: () => ipcRenderer.invoke('get-budgets'),
+  saveBudgets: (b: any) => ipcRenderer.invoke('save-budgets', b),
+  getHistory: () => ipcRenderer.invoke('get-history'),
+  getTheme: () => ipcRenderer.invoke('get-theme'),
+  saveTheme: (t: string) => ipcRenderer.invoke('save-theme', t),
+  fetchUsage: (provider: string, key: string, extra?: any) => ipcRenderer.invoke('fetch-usage', provider, key, extra),
+  exportCSV: () => ipcRenderer.invoke('export-csv'),
+  onRefresh: (cb: () => void) => ipcRenderer.on('refresh-requested', cb),
 })

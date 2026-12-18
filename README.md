@@ -1,43 +1,46 @@
 # AI Usage Hub
 
-Ein einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter (OpenAI / ChatGPT, Anthropic / Claude, xAI / Grok und erweiterbar).
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter (OpenAI, Anthropic/Claude, xAI/Grok).
 
-## Was enthalten ist (Best of)
+## Neu in dieser Version
 
-- **Übersichtliche Karten** mit Verbrauch und „noch übrig“ (inspiriert von Tokenmeter)
-- **Spend-Trends und Charts** (inspiriert von ModelMeter)
-- **Lokale Speicherung** der Admin-/Management-Keys
-- **Schöne, moderne Oberfläche** mit Tailwind CSS, Dark Mode Unterstützung und klarer Struktur
-- **Erweiterbar** für zukünftige Anbieter
+- **Echte API-Abfragen** für OpenAI (Costs), Anthropic (Cost Report) und xAI (Management Usage)
+- **Historische Daten** werden lokal gespeichert → echte Trend-Charts
+- **Budgets** pro Anbieter + Fortschrittsbalken (wird rot bei ≥80 %)
+- **„Noch übrig“** als große Hauptzahl
+- **System-Tray** (Fenster minimieren lässt App laufen)
+- **Desktop-Benachrichtigungen** bei 80 % Budget
+- **Dark-Mode-Toggle**
+- **CSV-Export** der Historie
+- Sortierung nach „am nächsten am Limit“
+- Bessere Fehleranzeige
 
 ## Installation & Start
 
 ```bash
+git clone https://github.com/iPaiNeX/ai-usage-hub.git
 cd ai-usage-hub
 npm install
 npm run electron:dev
 ```
 
-Für eine installierbare Version (Windows / Linux):
-
+Installierbare Version:
 ```bash
 npm run electron:build
 ```
 
-Die fertigen Installer landen im Ordner `release/`.
-
 ## API Keys
 
-Du brauchst **Admin- oder Management-Keys** (nicht die normalen Inference-Keys):
+Du brauchst **Admin- oder Management-Keys**:
 
-- **OpenAI**: Admin Key von platform.openai.com → Organization → Admin Keys
-- **Anthropic**: Admin Key von console.anthropic.com → Settings → Admin Keys
-- **xAI**: Management Key von console.x.ai
+- **OpenAI**: Admin Key → platform.openai.com → Organization → Admin Keys
+- **Anthropic**: Admin Key (`sk-ant-admin…`) → console.anthropic.com → Settings → Admin Keys
+- **xAI**: Management Key + **Team-ID** → console.x.ai → Settings → Management Keys
 
-Die Keys bleiben lokal auf deinem Rechner.
+Keys bleiben lokal auf deinem Gerät.
 
 ## Hinweise
 
-Die aktuelle Version enthält die vollständige UI und die Struktur für echte API-Abfragen. Die Demo-Daten können durch echte Aufrufe der Provider-Usage-Endpunkte ersetzt werden (siehe `src/main/index.ts`).
+Die API-Aufrufe nutzen die offiziellen Admin-/Management-Endpunkte. Bei Fehlern (falscher Key, fehlende Berechtigung) wird die Meldung direkt auf der Karte angezeigt.
 
 Das Projekt ist Open Source (MIT) und lokal-first.
