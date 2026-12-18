@@ -14,4 +14,9 @@ contextBridge.exposeInMainWorld('api', {
   exportCSV: () => ipcRenderer.invoke('export-csv'),
   getForecast: () => ipcRenderer.invoke('get-forecast'),
   onRefresh: (cb: () => void) => ipcRenderer.on('refresh-requested', cb),
+
+  // Remote servers
+  getRemoteServers: () => ipcRenderer.invoke('get-remote-servers'),
+  saveRemoteServers: (servers: any[]) => ipcRenderer.invoke('save-remote-servers', servers),
+  fetchRemoteStatus: (server: any) => ipcRenderer.invoke('fetch-remote-status', server),
 })
