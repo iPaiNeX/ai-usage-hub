@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 const allProviders = [
@@ -24,7 +24,7 @@ const allProviders = [
   { id: 'ollama', name: 'Ollama (lokal)', color: '#22c55e', bg: 'bg-green-600', glow: 'shadow-green-600/20' },
 ]
 
-type RemoteServer = { id: string; name: string; host: string; port: number; type: string }
+type RemoteServer = { id: string; name: string; host: string; port: number; type: string; sshUser?: string; sshPassword?: string; sshKey?: string }
 
 export default function App() {
   const [tab, setTab] = useState<'dashboard' | 'remote'>('dashboard')
@@ -40,10 +40,9 @@ export default function App() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [refreshMinutes, setRefreshMinutes] = useState(15)
 
-  // Remote servers
   const [servers, setServers] = useState<RemoteServer[]>([])
   const [serverStatus, setServerStatus] = useState<Record<string, any>>({})
-  const [newServer, setNewServer] = useState({ name: '', host: '', port: 11434 })
+  const [newServer, setNewServer] = useState({ name: '', host: '', port: 11434, sshUser: '', sshPassword: '', sshKey: '' })
 
   useEffect(() => {
     const init = async () => {
@@ -108,10 +107,19 @@ export default function App() {
   const addServer = async () => {
     if (!newServer.name || !newServer.host) return
     const id = Date.now().toString()
-    const updated = [...servers, { id, name: newServer.name, host: newServer.host, port: newServer.port || 11434, type: 'ollama' }]
+    const updated = [...servers, {
+      id,
+      name: newServer.name,
+      host: newServer.host,
+      port: newServer.port || 11434,
+      type: 'ollama',
+      sshUser: newServer.sshUser || undefined,
+      sshPassword: newServer.sshPassword || undefined,
+      sshKey: newServer.sshKey || undefined,
+    }]
     setServers(updated)
     await window.api?.saveRemoteServers(updated)
-    setNewServer({ name: '', host: '', port: 11434 })
+    setNewServer({ name: '', host: '', port: 11434, sshUser: '', sshPassword: '', sshKey: '' })
     refreshRemotes(updated)
   }
 
@@ -200,7 +208,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* Tabs */}
       <div className="flex gap-2 mb-8">
         <button onClick={() => setTab('dashboard')} className={`px-5 py-2.5 rounded-2xl font-medium transition ${tab === 'dashboard' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}>
           Dashboard
@@ -327,21 +334,24 @@ export default function App() {
         <div>
           <div className="glass rounded-3xl p-6 mb-8">
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Server className="w-5 h-5" /> Remote AI-Server hinzufügen</h2>
-            <p className="text-sm text-slate-500 mb-4">Unterstützt Ollama (Standard-Port 11434). Host kann IP oder Hostname sein.</p>
-            <div className="flex flex-wrap gap-3 items-end">
-              <input value={newServer.name} onChange={e => setNewServer({ ...newServer, name: e.target.value })} placeholder="Name (z.B. Home-Server)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl flex-1 min-w-[160px]" />
-              <input value={newServer.host} onChange={e => setNewServer({ ...newServer, host: e.target.value })} placeholder="Host / IP (z.B. 192.168.1.50)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl flex-1 min-w-[200px]" />
-              <input type="number" value={newServer.port} onChange={e => setNewServer({ ...newServer, port: parseInt(e.target.value) || 11434 })} placeholder="Port" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl w-24" />
-              <button onClick={addServer} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2 hover:bg-indigo-600">
-                <Plus className="w-4 h-4" /> Hinzufügen
-              </button>
+            <p className="text-sm text-slate-500 mb-4">Ollama-Port (Standard 11434) + optional SSH für GPU/CPU/RAM und Prozesse. Passwort oder Key-Pfad.</p>
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 mb-3">
+              <input value={newServer.name} onChange={e => setNewServer({ ...newServer, name: e.target.value })} placeholder="Name (z.B. Home-Server)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <input value={newServer.host} onChange={e => setNewServer({ ...newServer, host: e.target.value })} placeholder="Host / IP" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <input type="number" value={newServer.port} onChange={e => setNewServer({ ...newServer, port: parseInt(e.target.value) || 11434 })} placeholder="Ollama-Port" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <input value={newServer.sshUser} onChange={e => setNewServer({ ...newServer, sshUser: e.target.value })} placeholder="SSH User (optional)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <input type="password" value={newServer.sshPassword} onChange={e => setNewServer({ ...newServer, sshPassword: e.target.value })} placeholder="SSH Passwort (optional)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <input value={newServer.sshKey} onChange={e => setNewServer({ ...newServer, sshKey: e.target.value })} placeholder="SSH Key-Pfad (optional)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
             </div>
+            <button onClick={addServer} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2 hover:bg-indigo-600">
+              <Plus className="w-4 h-4" /> Hinzufügen
+            </button>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
             {servers.map(srv => {
               const st = serverStatus[srv.id] || {}
-              const online = st.online
+              const online = st.online || st.sshOk
               return (
                 <div key={srv.id} className="glass rounded-3xl p-6 shadow-xl">
                   <div className="flex items-center justify-between mb-4">
@@ -349,7 +359,7 @@ export default function App() {
                       <h3 className="font-semibold text-lg flex items-center gap-2">
                         <Server className="w-5 h-5" /> {srv.name}
                       </h3>
-                      <p className="text-sm text-slate-500">{srv.host}:{srv.port}</p>
+                      <p className="text-sm text-slate-500">{srv.host}:{srv.port} {srv.sshUser && `· SSH: ${srv.sshUser}`}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${online ? 'bg-green-500/20 text-green-500' : 'bg-red-500/20 text-red-500'}`}>
@@ -361,19 +371,31 @@ export default function App() {
                     </div>
                   </div>
 
-                  {st.error && <p className="text-xs text-red-500 mb-3">{st.error}</p>}
+                  {(st.error || st.sshError) && <p className="text-xs text-red-500 mb-3">{st.error || st.sshError}</p>}
 
                   <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
                     <div className="flex items-center gap-2"><Cpu className="w-4 h-4 text-indigo-500" /> Modelle: <strong>{st.models || 0}</strong></div>
                     <div className="flex items-center gap-2"><Zap className="w-4 h-4 text-amber-500" /> Laufend: <strong>{st.running || 0}</strong></div>
-                    {st.totalVramBytes > 0 && (
-                      <div className="col-span-2">VRAM belegt: <strong>{formatBytes(st.totalVramBytes)}</strong></div>
-                    )}
+                    {st.ram && <div className="flex items-center gap-2"><HardDrive className="w-4 h-4 text-emerald-500" /> RAM: <strong>{st.ram.percent}%</strong> ({st.ram.used}/{st.ram.total} MB)</div>}
+                    {st.cpu && <div className="flex items-center gap-2"><Activity className="w-4 h-4 text-blue-500" /> Load: <strong>{st.cpu.load1}</strong></div>}
                   </div>
 
+                  {st.gpus && st.gpus.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-sm font-medium mb-2">GPUs (nvidia-smi):</p>
+                      {st.gpus.map((g: any, i: number) => (
+                        <div key={i} className="bg-white/30 dark:bg-slate-800/40 px-3 py-2 rounded-lg mb-1 text-sm">
+                          <div className="flex justify-between"><span>{g.name}</span><span>{g.utilization}% Util</span></div>
+                          <div className="text-xs text-slate-500">VRAM: {g.memoryUsed} / {g.memoryTotal} MB</div>
+                          <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 mt-1"><div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: `${g.utilization}%` }} /></div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {st.runningList && st.runningList.length > 0 && (
-                    <div>
-                      <p className="text-sm font-medium mb-2">Aktuell laufende Modelle:</p>
+                    <div className="mb-4">
+                      <p className="text-sm font-medium mb-2">Laufende Modelle (Ollama):</p>
                       <ul className="space-y-1 text-sm">
                         {st.runningList.map((m: any, i: number) => (
                           <li key={i} className="flex justify-between bg-white/30 dark:bg-slate-800/40 px-3 py-1.5 rounded-lg">
@@ -385,8 +407,17 @@ export default function App() {
                     </div>
                   )}
 
-                  {st.modelList && st.modelList.length > 0 && st.running === 0 && (
-                    <p className="text-xs text-slate-500">Installierte Modelle: {st.modelList.slice(0, 5).map((m: any) => m.name).join(', ')}{st.modelList.length > 5 ? '...' : ''}</p>
+                  {st.processes && st.processes.length > 0 && (
+                    <div>
+                      <p className="text-sm font-medium mb-2 flex items-center gap-1"><Terminal className="w-4 h-4" /> KI-Prozesse:</p>
+                      <ul className="space-y-1 text-xs">
+                        {st.processes.map((p: any, i: number) => (
+                          <li key={i} className="bg-white/20 dark:bg-slate-800/30 px-2 py-1 rounded truncate" title={p.cmd}>
+                            {p.cmd} <span className="text-slate-500">({p.cpu}% CPU)</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
 
                   <p className="text-[10px] text-slate-400 mt-3">Letztes Update: {st.lastUpdated ? new Date(st.lastUpdated).toLocaleTimeString() : '–'}</p>
@@ -398,7 +429,7 @@ export default function App() {
               <div className="col-span-full text-center py-16 text-slate-500">
                 <Server className="w-12 h-12 mx-auto mb-3 opacity-40" />
                 <p>Noch keine Remote-Server hinterlegt.</p>
-                <p className="text-sm">Füge oben einen Ollama-Server hinzu, um Auslastung und laufende Modelle zu sehen.</p>
+                <p className="text-sm">Füge oben einen Server hinzu. SSH ist optional für GPU-/System-Infos.</p>
               </div>
             )}
           </div>
@@ -406,7 +437,7 @@ export default function App() {
       )}
 
       <footer className="mt-10 text-center text-sm text-slate-500">
-        AI Usage Hub · Lokal-first · Remote-Server-Monitoring · Ollama · Prognosen · System-Tray
+        AI Usage Hub · Lokal-first · Remote + SSH Monitoring · GPU · Ollama · Prognosen
       </footer>
     </div>
   )
