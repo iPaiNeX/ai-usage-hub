@@ -1,6 +1,6 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung und starker Absicherung.
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung und optionaler Multi-User-Synchronisation.
 
 ## Features
 
@@ -10,20 +10,16 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
   - Laufende Modelle, VRAM, GPU-Auslastung (nvidia-smi), CPU-Load, RAM, KI-Prozesse
   - Funktioniert über lokale IPs, **Tailscale** oder **Cloudflare Tunnel**
 - **Team & Enterprise**:
-  - Teams erstellen
-  - Mitglieder hinzufügen / entfernen
+  - Teams erstellen, Mitglieder hinzufügen / entfernen
   - Rollen: Owner, Admin, Member, Viewer
-  - Invite-Codes zum Teilen
-  - Teams werden beim Export/Import mitübernommen
+  - Invite-Codes
+  - **Optionale echte Synchronisation** über eigenen Cloudflare Worker
 - **Sicherheit**:
-  - Optionaler Master-Passwort-Schutz mit lokaler Verschlüsselung aller Keys und SSH-Daten
-  - Auto-Lock nach Inaktivität
-  - App-Sperrbildschirm
-- **Netzwerk-Status**: Erkennung von Tailscale, Cloudflare WARP und VPN-Interfaces
-- Kosten-Prognose, Budgets mit Alerts, historische Charts
-- System-Tray, Auto-Refresh, CSV-Export, Einstellungen-Export/Import
-- Light/Dark Theme
-- Lokal-first (electron-store)
+  - Optionaler Master-Passwort-Schutz mit lokaler Verschlüsselung
+  - Auto-Lock, App-Sperrbildschirm
+- **Netzwerk-Status**: Tailscale, Cloudflare WARP, VPN
+- Kosten-Prognose, Budgets, Charts, System-Tray, Export/Import
+- Light/Dark Theme, lokal-first
 
 ## Installation
 
@@ -34,11 +30,21 @@ npm install
 npm run electron:dev
 ```
 
-## Empfohlene Absicherung für Remote-Server
+## Team-Synchronisation (optional)
 
-1. **Tailscale** (am einfachsten): Installieren, Server im Tailscale-Netz erreichen, Host als Tailscale-IP oder MagicDNS eintragen.
-2. **Cloudflare Tunnel / Zero Trust**: Ollama hinter Cloudflare Tunnel legen und den Cloudflare-Hostnamen verwenden.
-3. Master-Passwort in der App setzen → alle sensiblen Daten werden lokal verschlüsselt.
+Im Ordner `cloudflare/` liegt ein fertiger Worker.
 
-Im Reiter **Team** verwaltest du Mitglieder und Rollen.  
-Im Reiter **Sicherheit** siehst du den Status von Tailscale und Cloudflare WARP.
+1. Cloudflare Account (kostenlos)
+2. `cd cloudflare && npm install && wrangler login`
+3. KV Namespace erstellen und in `wrangler.toml` eintragen
+4. `wrangler deploy`
+5. Die Worker-URL und den Team-Invite-Code in der App unter Team als Sync-URL / Token eintragen
+6. Pull / Push nutzen, um Teams zwischen Geräten zu synchronisieren
+
+Details stehen in `cloudflare/README.md`.
+
+## Empfohlene Absicherung
+
+- Tailscale oder Cloudflare Tunnel für Remote-Server
+- Master-Passwort in der App
+- Optional Cloudflare Access vor dem Worker
