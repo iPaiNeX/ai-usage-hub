@@ -19,17 +19,21 @@ contextBridge.exposeInMainWorld('api', {
   saveRemoteServers: (servers: any[]) => ipcRenderer.invoke('save-remote-servers', servers),
   fetchRemoteStatus: (server: any) => ipcRenderer.invoke('fetch-remote-status', server),
 
-  // Security
   checkMasterPassword: (pw: string) => ipcRenderer.invoke('check-master-password', pw),
   setMasterPassword: (pw: string) => ipcRenderer.invoke('set-master-password', pw),
   getSecuritySettings: () => ipcRenderer.invoke('get-security-settings'),
   saveSecuritySettings: (s: any) => ipcRenderer.invoke('save-security-settings', s),
   onLock: (cb: () => void) => ipcRenderer.on('lock-app', cb),
 
-  // Network
   getNetworkStatus: () => ipcRenderer.invoke('get-network-status'),
 
-  // Export / Import
   exportSettings: () => ipcRenderer.invoke('export-settings'),
   importSettings: (json: string) => ipcRenderer.invoke('import-settings', json),
+
+  // Team
+  getTeams: () => ipcRenderer.invoke('get-teams'),
+  createTeam: (name: string) => ipcRenderer.invoke('create-team', name),
+  addTeamMember: (data: any) => ipcRenderer.invoke('add-team-member', data),
+  updateTeamMember: (data: any) => ipcRenderer.invoke('update-team-member', data),
+  removeTeamMember: (data: any) => ipcRenderer.invoke('remove-team-member', data),
 })
