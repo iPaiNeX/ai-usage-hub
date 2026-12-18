@@ -25,6 +25,12 @@ function deriveKey(password: string, salt = 'ai-usage-hub-salt-v1') {
   return crypto.pbkdf2Sync(password, salt, 100000, 32, 'sha256').toString('hex')
 }
 
+async function fetchWithRetry(fn: () => Promise<any>, retries = 2) {
+  for (let i = 0; i <= retries; i++) {
+    try { return await fn() } catch (e) { if (i === retries) throw e; await new Promise(r => setTimeout(r, 800 * (i + 1))) }
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1450, height: 980, minWidth: 1100, minHeight: 720, title: 'AI Usage Hub',
@@ -36,6 +42,7 @@ function createWindow() {
   mainWindow.on('close', (e) => { if (process.platform !== 'darwin') { e.preventDefault(); mainWindow?.hide() } })
   mainWindow.on('focus', resetLockTimer)
   mainWindow.on('blur', startLockTimer)
+  if (store?.get('alwaysOnTop')) mainWindow.setAlwaysOnTop(true)
 }
 
 function createTray() {
@@ -115,7 +122,7 @@ ipcMain.handle('get-security-settings', () => ({
 
 ipcMain.handle('save-security-settings', (_, s: any) => {
   if (s.autoLockMinutes !== undefined) store.set('autoLockMinutes', s.autoLockMinutes)
-  if (s.alwaysOnTop !== undefined) { store.set('alwaysOnTop', s.alwaysOnTop); mainWindow?.setAlwaysOnTop(s.alwaysOnTop) }
+  if (s.alwaysOnTop !== undefined) { store.set('alwaysOnTop', s.alwaysOnTop); mainWindow?.setAlwaysOnTop(!!s.alwaysOnTop) }
   return true
 })
 
@@ -130,35 +137,43 @@ ipcMain.handle('get-network-status', async () => {
   return status
 })
 
-// Core
+// Core + Multi-Keys
 ipcMain.handle('get-keys', () => store.get('apiKeys', {}))
 ipcMain.handle('save-keys', (_, keys) => { store.set('apiKeys', keys); return true })
+ipcMain.handle('get-org-keys', () => store.get('orgKeys', {}))
+ipcMain.handle('save-org-keys', (_, keys) => { store.set('orgKeys', keys); return true })
 ipcMain.handle('get-budgets', () => store.get('budgets', {}))
 ipcMain.handle('save-budgets', (_, b) => { store.set('budgets', b); return true })
 ipcMain.handle('get-history', () => store.get('history', []))
 ipcMain.handle('get-theme', () => store.get('theme', 'system'))
 ipcMain.handle('save-theme', (_, t) => { store.set('theme', t); return true })
-ipcMain.handle('get-settings', () => ({ refreshMinutes: store.get('refreshMinutes', 15) }))
+ipcMain.handle('get-settings', () => ({ refreshMinutes: store.get('refreshMinutes', 15), alwaysOnTop: store.get('alwaysOnTop', false) }))
 ipcMain.handle('save-settings', (_, s) => { if (s.refreshMinutes !== undefined) store.set('refreshMinutes', s.refreshMinutes); setupAutoRefresh(); return true })
 
 ipcMain.handle('fetch-usage', async (_, provider: string, key: string, extra?: any) => {
   try {
     const p = providers[provider as keyof typeof providers]
     if (!p) throw new Error('Unbekannter Anbieter')
-    const result = await p.fetch(key, extra?.teamId)
+    const result = await fetchWithRetry(() => p.fetch(key, extra?.teamId))
     if (result.spent !== undefined && result.spent > 0) {
       const history: any[] = store.get('history', []) as any[]
-      history.push({ provider, spent: result.spent || 0, timestamp: new Date().toISOString() })
-      store.set('history', history.slice(-1500))
+      history.push({ provider, spent: result.spent || 0, timestamp: new Date().toISOString(), project: extra?.project || null, memberId: extra?.memberId || null })
+      store.set('history', history.slice(-2000))
       checkBudgetAlerts(provider, p.name, result.spent)
     }
     return { success: true, ...result, lastUpdated: new Date().toISOString() }
   } catch (err: any) { return { success: false, error: err.message, spent: 0, remaining: null } }
 })
 
+// Projects / Tags
+ipcMain.handle('get-projects', () => store.get('projects', []))
+ipcMain.handle('save-projects', (_, projects) => { store.set('projects', projects); return true })
+ipcMain.handle('get-allocations', () => store.get('allocations', []))
+ipcMain.handle('save-allocations', (_, a) => { store.set('allocations', a); return true })
+
 ipcMain.handle('export-csv', () => {
   const history: any[] = store.get('history', []) as any[]
-  return ['timestamp,provider,spent', ...history.map(h => `${h.timestamp},${h.provider},${h.spent}`)].join('\n')
+  return ['timestamp,provider,spent,project,memberId', ...history.map(h => `${h.timestamp},${h.provider},${h.spent},${h.project || ''},${h.memberId || ''}`)].join('\n')
 })
 
 ipcMain.handle('get-forecast', () => {
@@ -174,7 +189,7 @@ ipcMain.handle('get-forecast', () => {
   return forecasts
 })
 
-// Remote
+// Remote (unchanged core)
 ipcMain.handle('get-remote-servers', () => store.get('remoteServers', []))
 ipcMain.handle('save-remote-servers', (_, servers) => { store.set('remoteServers', servers); return true })
 
@@ -216,7 +231,7 @@ ipcMain.handle('fetch-remote-status', async (_, server: any) => {
   return result
 })
 
-// ===== TEAM MANAGEMENT =====
+// Teams + Sync (existing + small improvements)
 ipcMain.handle('get-teams', () => store.get('teams', []))
 ipcMain.handle('save-teams', (_, teams) => { store.set('teams', teams); return true })
 
@@ -260,7 +275,6 @@ ipcMain.handle('remove-team-member', (_, { teamId, memberId }: any) => {
   return teams
 })
 
-// ===== SYNC =====
 ipcMain.handle('get-sync-settings', () => store.get('syncSettings', { url: '', token: '' }))
 ipcMain.handle('save-sync-settings', (_, s) => { store.set('syncSettings', s); return true })
 
@@ -268,25 +282,16 @@ ipcMain.handle('sync-pull', async () => {
   const sync = store.get('syncSettings', {}) as any
   if (!sync.url || !sync.token) return { success: false, error: 'Sync nicht konfiguriert' }
   try {
-    const res = await fetch(`${sync.url.replace(/\/$/, '')}/team`, {
-      headers: { 'X-Team-Token': sync.token },
-    })
+    const res = await fetch(`${sync.url.replace(/\/$/, '')}/team`, { headers: { 'X-Team-Token': sync.token } })
     if (!res.ok) throw new Error(await res.text())
     const remote = await res.json()
-    // Merge into local teams
     const teams: any[] = store.get('teams', []) as any[]
     const existing = teams.find(t => t.inviteCode === sync.token)
-    if (existing) {
-      existing.members = remote.members || existing.members
-      existing.name = remote.name || existing.name
-    } else {
-      teams.push({ id: Date.now().toString(), name: remote.name || 'Synced Team', inviteCode: sync.token, members: remote.members || [], created: new Date().toISOString() })
-    }
+    if (existing) { existing.members = remote.members || existing.members; existing.name = remote.name || existing.name }
+    else teams.push({ id: Date.now().toString(), name: remote.name || 'Synced Team', inviteCode: sync.token, members: remote.members || [], created: new Date().toISOString() })
     store.set('teams', teams)
     return { success: true, teams }
-  } catch (err: any) {
-    return { success: false, error: err.message }
-  }
+  } catch (err: any) { return { success: false, error: err.message } }
 })
 
 ipcMain.handle('sync-push', async () => {
@@ -303,13 +308,11 @@ ipcMain.handle('sync-push', async () => {
     })
     if (!res.ok) throw new Error(await res.text())
     return { success: true }
-  } catch (err: any) {
-    return { success: false, error: err.message }
-  }
+  } catch (err: any) { return { success: false, error: err.message } }
 })
 
 ipcMain.handle('export-settings', async () => {
-  const data = { apiKeys: store.get('apiKeys', {}), budgets: store.get('budgets', {}), remoteServers: store.get('remoteServers', []), teams: store.get('teams', []), syncSettings: store.get('syncSettings', {}), settings: { refreshMinutes: store.get('refreshMinutes', 15), autoLockMinutes: store.get('autoLockMinutes', 0) } }
+  const data = { apiKeys: store.get('apiKeys', {}), orgKeys: store.get('orgKeys', {}), budgets: store.get('budgets', {}), remoteServers: store.get('remoteServers', []), teams: store.get('teams', []), projects: store.get('projects', []), syncSettings: store.get('syncSettings', {}), settings: { refreshMinutes: store.get('refreshMinutes', 15), autoLockMinutes: store.get('autoLockMinutes', 0), alwaysOnTop: store.get('alwaysOnTop', false) } }
   return JSON.stringify(data, null, 2)
 })
 
@@ -317,9 +320,11 @@ ipcMain.handle('import-settings', async (_, json: string) => {
   try {
     const data = JSON.parse(json)
     if (data.apiKeys) store.set('apiKeys', data.apiKeys)
+    if (data.orgKeys) store.set('orgKeys', data.orgKeys)
     if (data.budgets) store.set('budgets', data.budgets)
     if (data.remoteServers) store.set('remoteServers', data.remoteServers)
     if (data.teams) store.set('teams', data.teams)
+    if (data.projects) store.set('projects', data.projects)
     if (data.syncSettings) store.set('syncSettings', data.syncSettings)
     return { success: true }
   } catch { return { success: false } }
