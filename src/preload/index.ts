@@ -3,6 +3,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 contextBridge.exposeInMainWorld('api', {
   getKeys: () => ipcRenderer.invoke('get-keys'),
   saveKeys: (keys: any) => ipcRenderer.invoke('save-keys', keys),
+  getOrgKeys: () => ipcRenderer.invoke('get-org-keys'),
+  saveOrgKeys: (keys: any) => ipcRenderer.invoke('save-org-keys', keys),
   getBudgets: () => ipcRenderer.invoke('get-budgets'),
   saveBudgets: (b: any) => ipcRenderer.invoke('save-budgets', b),
   getHistory: () => ipcRenderer.invoke('get-history'),
@@ -40,4 +42,9 @@ contextBridge.exposeInMainWorld('api', {
   saveSyncSettings: (s: any) => ipcRenderer.invoke('save-sync-settings', s),
   syncPull: () => ipcRenderer.invoke('sync-pull'),
   syncPush: () => ipcRenderer.invoke('sync-push'),
+
+  getProjects: () => ipcRenderer.invoke('get-projects'),
+  saveProjects: (p: any[]) => ipcRenderer.invoke('save-projects', p),
+  getAllocations: () => ipcRenderer.invoke('get-allocations'),
+  saveAllocations: (a: any[]) => ipcRenderer.invoke('save-allocations', a),
 })
