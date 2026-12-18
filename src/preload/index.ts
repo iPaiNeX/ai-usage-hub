@@ -15,8 +15,21 @@ contextBridge.exposeInMainWorld('api', {
   getForecast: () => ipcRenderer.invoke('get-forecast'),
   onRefresh: (cb: () => void) => ipcRenderer.on('refresh-requested', cb),
 
-  // Remote servers
   getRemoteServers: () => ipcRenderer.invoke('get-remote-servers'),
   saveRemoteServers: (servers: any[]) => ipcRenderer.invoke('save-remote-servers', servers),
   fetchRemoteStatus: (server: any) => ipcRenderer.invoke('fetch-remote-status', server),
+
+  // Security
+  checkMasterPassword: (pw: string) => ipcRenderer.invoke('check-master-password', pw),
+  setMasterPassword: (pw: string) => ipcRenderer.invoke('set-master-password', pw),
+  getSecuritySettings: () => ipcRenderer.invoke('get-security-settings'),
+  saveSecuritySettings: (s: any) => ipcRenderer.invoke('save-security-settings', s),
+  onLock: (cb: () => void) => ipcRenderer.on('lock-app', cb),
+
+  // Network
+  getNetworkStatus: () => ipcRenderer.invoke('get-network-status'),
+
+  // Export / Import
+  exportSettings: () => ipcRenderer.invoke('export-settings'),
+  importSettings: (json: string) => ipcRenderer.invoke('import-settings', json),
 })

@@ -1,7 +1,7 @@
 {
   "name": "ai-usage-hub",
-  "version": "1.1.0",
-  "description": "Unified AI provider usage dashboard – best of Tokenmeter, ModelMeter, LLM API Monitor and more",
+  "version": "1.2.0",
+  "description": "Unified AI provider usage dashboard with remote server monitoring, security and network integrations",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "vite",
