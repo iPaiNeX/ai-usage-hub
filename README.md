@@ -1,11 +1,13 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung und optionaler Multi-User-Synchronisation.
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten und optionaler Synchronisation.
 
 ## Features
 
 - Alle gängigen Anbieter in einem modernen Glassmorphism-Dashboard
-- Echte API-Abfragen wo möglich + Key-Validierung
+- Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
+- **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
+- **Projekte / Tags** zur internen Verbrauchszuordnung
 - **Remote AI-Server** (Ollama + SSH):
   - Laufende Modelle, VRAM, GPU-Auslastung (nvidia-smi), CPU-Load, RAM, KI-Prozesse
   - Funktioniert über lokale IPs, **Tailscale** oder **Cloudflare Tunnel**
@@ -13,11 +15,13 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
   - Teams erstellen, Mitglieder hinzufügen / entfernen
   - Rollen: Owner, Admin, Member, Viewer
   - Invite-Codes
-  - **Optionale echte Synchronisation** über eigenen Cloudflare Worker
+  - **Sync-Buttons** (Pull / Push) direkt in der Team-Ansicht
+  - Optionale Synchronisation über Cloudflare Worker **oder Self-Hosted Server**
 - **Sicherheit**:
   - Optionaler Master-Passwort-Schutz mit lokaler Verschlüsselung
   - Auto-Lock, App-Sperrbildschirm
-- **Netzwerk-Status**: Tailscale, Cloudflare WARP, VPN
+  - **Always-on-top** Toggle
+- **Kosten-Alarme** per Desktop-Notification
 - Kosten-Prognose, Budgets, Charts, System-Tray, Export/Import
 - Light/Dark Theme, lokal-first
 
@@ -32,16 +36,19 @@ npm run electron:dev
 
 ## Team-Synchronisation (optional)
 
-Im Ordner `cloudflare/` liegt ein fertiger Worker.
+### Cloudflare Worker
+Im Ordner `cloudflare/` liegt ein fertiger Worker. Details in `cloudflare/README.md`.
 
-1. Cloudflare Account (kostenlos)
-2. `cd cloudflare && npm install && wrangler login`
-3. KV Namespace erstellen und in `wrangler.toml` eintragen
-4. `wrangler deploy`
-5. Die Worker-URL und den Team-Invite-Code in der App unter Team als Sync-URL / Token eintragen
-6. Pull / Push nutzen, um Teams zwischen Geräten zu synchronisieren
+### Self-Hosted
+Im Ordner `self-hosted/` liegt ein einfacher Node.js-Server:
 
-Details stehen in `cloudflare/README.md`.
+```bash
+cd self-hosted
+npm install
+node server.js
+```
+
+URL `http://localhost:8787` + beliebiger Token in der App unter Team → Sync eintragen.
 
 ## Empfohlene Absicherung
 
