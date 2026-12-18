@@ -4,6 +4,6 @@ export async function fetchAzureOpenAI(key: string) {
     spent: 0,
     remaining: null,
     unit: 'USD',
-    note: 'Azure OpenAI: Nutzung über Azure Portal / Cost Management',
+    note: 'Azure OpenAI benötigt Resource-Name + Deployment – bitte in Settings ergänzen',
   }
 }

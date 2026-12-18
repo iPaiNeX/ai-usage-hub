@@ -9,6 +9,6 @@ export async function fetchMistral(key: string) {
     const spent = data.total_cost || data.usage?.total || 0
     return { spent, remaining: null, unit: 'USD', raw: data }
   } catch (e: any) {
-    return { spent: 0, remaining: null, unit: 'USD', note: 'Mistral Admin API (Enterprise) oder manuell prüfen', error: e.message }
+    return { spent: 0, remaining: null, unit: 'USD', note: 'Mistral Admin API', error: e.message }
   }
 }
