@@ -6,25 +6,29 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 
 | Anbieter | Status | Hinweis |
 |----------|--------|---------|
-| OpenAI | Echt | Admin Key |
-| Anthropic / Claude | Echt | Admin Key |
+| OpenAI | Echt | Admin Key → Kosten |
+| Anthropic / Claude | Echt | Admin Key → Kosten |
 | xAI / Grok | Echt | Management Key + Team-ID |
-| Google Gemini | Platzhalter | Cloud Billing |
-| Mistral AI | Teilweise | Admin API |
-| OpenRouter | Echt | Key-Info |
-| Groq | Platzhalter | Dashboard |
-| Together AI | Platzhalter | Dashboard |
-| Cohere | Platzhalter | Dashboard |
-| Perplexity | Platzhalter | Dashboard |
+| Google Gemini | Hinweis | Cloud Billing |
+| Mistral AI | Echt | Admin API |
+| OpenRouter | Echt | Key-Info / Credits |
+| Groq | Key-Check | Key gültig, Usage im Dashboard |
+| Together AI | Echt | Org-Billing (Org-Key) |
+| Cohere | Key-Check | Key gültig |
+| Perplexity | Key-Check | Key gültig, Credits im Dashboard |
 | DeepSeek | Echt | Balance API |
-| Fireworks AI | Platzhalter | Dashboard |
+| Fireworks AI | Key-Check | Key gültig |
 | ElevenLabs | Echt | User API (Characters) |
-| Azure OpenAI | Platzhalter | Azure Portal |
+| Azure OpenAI | Hinweis | Resource + Deployment nötig |
+| **Stability AI** | **Echt** | Balance API (Credits) |
+| **Replicate** | Account-Info | Account + Key gültig |
+| **Hugging Face** | Key-Check | Whoami + Inference-Hinweis |
+| **AI21 Labs** | Key-Check | Key gültig |
 
 ## Features
 
 - Viele Anbieter & Tools in einem Dashboard
-- Echte API-Abfragen wo möglich
+- Echte API-Abfragen wo möglich (Balance, Usage, Key-Validierung)
 - Historische Daten + Trend-Charts
 - Budgets + Fortschrittsbalken
 - Glassmorphism UI + Light/Dark Theme

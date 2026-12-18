@@ -12,6 +12,10 @@ import { fetchDeepSeek } from './deepseek'
 import { fetchFireworks } from './fireworks'
 import { fetchElevenLabs } from './elevenlabs'
 import { fetchAzureOpenAI } from './azure'
+import { fetchStability } from './stability'
+import { fetchReplicate } from './replicate'
+import { fetchHuggingFace } from './huggingface'
+import { fetchAI21 } from './ai21'
 
 export const providers = {
   openai: { name: 'OpenAI', fetch: fetchOpenAI, needsExtra: false },
@@ -28,6 +32,10 @@ export const providers = {
   fireworks: { name: 'Fireworks AI', fetch: fetchFireworks, needsExtra: false },
   elevenlabs: { name: 'ElevenLabs', fetch: fetchElevenLabs, needsExtra: false },
   azure: { name: 'Azure OpenAI', fetch: fetchAzureOpenAI, needsExtra: false },
+  stability: { name: 'Stability AI', fetch: fetchStability, needsExtra: false },
+  replicate: { name: 'Replicate', fetch: fetchReplicate, needsExtra: false },
+  huggingface: { name: 'Hugging Face', fetch: fetchHuggingFace, needsExtra: false },
+  ai21: { name: 'AI21 Labs', fetch: fetchAI21, needsExtra: false },
 }
 
 export type ProviderId = keyof typeof providers
