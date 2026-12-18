@@ -1,6 +1,6 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring und starker Absicherung.
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung und starker Absicherung.
 
 ## Features
 
@@ -9,6 +9,12 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 - **Remote AI-Server** (Ollama + SSH):
   - Laufende Modelle, VRAM, GPU-Auslastung (nvidia-smi), CPU-Load, RAM, KI-Prozesse
   - Funktioniert über lokale IPs, **Tailscale** oder **Cloudflare Tunnel**
+- **Team & Enterprise**:
+  - Teams erstellen
+  - Mitglieder hinzufügen / entfernen
+  - Rollen: Owner, Admin, Member, Viewer
+  - Invite-Codes zum Teilen
+  - Teams werden beim Export/Import mitübernommen
 - **Sicherheit**:
   - Optionaler Master-Passwort-Schutz mit lokaler Verschlüsselung aller Keys und SSH-Daten
   - Auto-Lock nach Inaktivität
@@ -34,4 +40,5 @@ npm run electron:dev
 2. **Cloudflare Tunnel / Zero Trust**: Ollama hinter Cloudflare Tunnel legen und den Cloudflare-Hostnamen verwenden.
 3. Master-Passwort in der App setzen → alle sensiblen Daten werden lokal verschlüsselt.
 
-Im Reiter **Sicherheit & Netzwerk** siehst du den aktuellen Status von Tailscale und Cloudflare WARP.
+Im Reiter **Team** verwaltest du Mitglieder und Rollen.  
+Im Reiter **Sicherheit** siehst du den Status von Tailscale und Cloudflare WARP.
