@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, Tray, Menu, Notification } from 'electron'
 import path from 'node:path'
 import Store from 'electron-store'
 import { providers } from './providers'
+import { Client } from 'ssh2'
 
 const store = new Store()
 let mainWindow: BrowserWindow | null = null
@@ -159,59 +160,128 @@ ipcMain.handle('save-remote-servers', (_, servers) => {
   return true
 })
 
-ipcMain.handle('fetch-remote-status', async (_, server: { host: string; port?: number; type?: string }) => {
+async function execSSH(server: any, command: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const conn = new Client()
+    let output = ''
+    conn.on('ready', () => {
+      conn.exec(command, (err, stream) => {
+        if (err) return reject(err)
+        stream.on('close', () => {
+          conn.end()
+          resolve(output)
+        }).on('data', (data: Buffer) => {
+          output += data.toString()
+        }).stderr.on('data', (data: Buffer) => {
+          output += data.toString()
+        })
+      })
+    }).on('error', reject).connect({
+      host: server.host,
+      port: 22,
+      username: server.sshUser || 'root',
+      password: server.sshPassword || undefined,
+      privateKey: server.sshKey ? require('fs').readFileSync(server.sshKey) : undefined,
+      readyTimeout: 8000,
+    })
+  })
+}
+
+ipcMain.handle('fetch-remote-status', async (_, server: any) => {
   const host = server.host.replace(/^https?:\/\//, '').split(':')[0]
   const port = server.port || 11434
   const base = `http://${host}:${port}`
 
+  const result: any = {
+    success: false,
+    online: false,
+    models: 0,
+    running: 0,
+    gpus: [],
+    cpu: null,
+    ram: null,
+    processes: [],
+    lastUpdated: new Date().toISOString(),
+  }
+
+  // 1. Ollama / HTTP status
   try {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 5000)
-
     const [tagsRes, psRes] = await Promise.allSettled([
       fetch(`${base}/api/tags`, { signal: controller.signal }),
       fetch(`${base}/api/ps`, { signal: controller.signal }),
     ])
     clearTimeout(timeout)
 
-    let models: any[] = []
-    let running: any[] = []
-    let version = ''
-
     if (tagsRes.status === 'fulfilled' && tagsRes.value.ok) {
       const data = await tagsRes.value.json()
-      models = data.models || []
+      result.models = (data.models || []).length
+      result.modelList = (data.models || []).map((m: any) => ({ name: m.name, size: m.size }))
+      result.online = true
+      result.success = true
     }
     if (psRes.status === 'fulfilled' && psRes.value.ok) {
       const data = await psRes.value.json()
-      running = data.models || []
-    }
-
-    // Total VRAM estimate from running models
-    const totalVram = running.reduce((sum: number, m: any) => sum + (m.size_vram || m.size || 0), 0)
-
-    return {
-      success: true,
-      online: true,
-      models: models.length,
-      running: running.length,
-      modelList: models.map((m: any) => ({ name: m.name, size: m.size })),
-      runningList: running.map((m: any) => ({
+      result.running = (data.models || []).length
+      result.runningList = (data.models || []).map((m: any) => ({
         name: m.name,
         size: m.size,
         size_vram: m.size_vram,
-        expires_at: m.expires_at,
-      })),
-      totalVramBytes: totalVram,
-      lastUpdated: new Date().toISOString(),
+      }))
+      result.totalVramBytes = (data.models || []).reduce((sum: number, m: any) => sum + (m.size_vram || m.size || 0), 0)
+      result.online = true
+      result.success = true
     }
-  } catch (err: any) {
-    return {
-      success: false,
-      online: false,
-      error: err.name === 'AbortError' ? 'Timeout / nicht erreichbar' : err.message,
-      models: 0,
-      running: 0,
+  } catch {}
+
+  // 2. SSH metrics (if credentials provided)
+  if (server.sshUser && (server.sshPassword || server.sshKey)) {
+    try {
+      // GPU
+      try {
+        const gpuOut = await execSSH(server, 'nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null || echo "no-gpu"')
+        if (!gpuOut.includes('no-gpu') && gpuOut.trim()) {
+          result.gpus = gpuOut.trim().split('\n').map(line => {
+            const [name, util, used, total] = line.split(',').map(s => s.trim())
+            return { name, utilization: parseInt(util) || 0, memoryUsed: parseInt(used) || 0, memoryTotal: parseInt(total) || 0 }
+          })
+        }
+      } catch {}
+
+      // CPU load + RAM
+      try {
+        const memOut = await execSSH(server, 'free -m | awk \'NR==2{print $2","$3","$7}\'')
+        const loadOut = await execSSH(server, 'uptime | awk -F\'load average:\' \'{print $2}\' | awk \'{print $1}\' | tr -d \',\'')
+        if (memOut.trim()) {
+          const [total, used, available] = memOut.trim().split(',').map(Number)
+          result.ram = { total, used, available, percent: Math.round((used / total) * 100) }
+        }
+        if (loadOut.trim()) {
+          result.cpu = { load1: parseFloat(loadOut.trim()) }
+        }
+      } catch {}
+
+      // AI-related processes
+      try {
+        const psOut = await execSSH(server, "ps aux | grep -E 'ollama|vllm|python|llama.cpp|text-generation|stable-diffusion' | grep -v grep | head -10")
+        if (psOut.trim()) {
+          result.processes = psOut.trim().split('\n').map(line => {
+            const parts = line.trim().split(/\s+/)
+            return { user: parts[0], cpu: parts[2], mem: parts[3], cmd: parts.slice(10).join(' ').slice(0, 80) }
+          })
+        }
+      } catch {}
+
+      result.sshOk = true
+    } catch (err: any) {
+      result.sshError = err.message || 'SSH fehlgeschlagen'
     }
   }
+
+  if (!result.online && !result.sshOk) {
+    result.error = result.sshError || 'Server nicht erreichbar (Ollama + SSH)'
+  }
+
+  return result
 })
