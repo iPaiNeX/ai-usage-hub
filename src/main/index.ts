@@ -260,8 +260,56 @@ ipcMain.handle('remove-team-member', (_, { teamId, memberId }: any) => {
   return teams
 })
 
+// ===== SYNC =====
+ipcMain.handle('get-sync-settings', () => store.get('syncSettings', { url: '', token: '' }))
+ipcMain.handle('save-sync-settings', (_, s) => { store.set('syncSettings', s); return true })
+
+ipcMain.handle('sync-pull', async () => {
+  const sync = store.get('syncSettings', {}) as any
+  if (!sync.url || !sync.token) return { success: false, error: 'Sync nicht konfiguriert' }
+  try {
+    const res = await fetch(`${sync.url.replace(/\/$/, '')}/team`, {
+      headers: { 'X-Team-Token': sync.token },
+    })
+    if (!res.ok) throw new Error(await res.text())
+    const remote = await res.json()
+    // Merge into local teams
+    const teams: any[] = store.get('teams', []) as any[]
+    const existing = teams.find(t => t.inviteCode === sync.token)
+    if (existing) {
+      existing.members = remote.members || existing.members
+      existing.name = remote.name || existing.name
+    } else {
+      teams.push({ id: Date.now().toString(), name: remote.name || 'Synced Team', inviteCode: sync.token, members: remote.members || [], created: new Date().toISOString() })
+    }
+    store.set('teams', teams)
+    return { success: true, teams }
+  } catch (err: any) {
+    return { success: false, error: err.message }
+  }
+})
+
+ipcMain.handle('sync-push', async () => {
+  const sync = store.get('syncSettings', {}) as any
+  if (!sync.url || !sync.token) return { success: false, error: 'Sync nicht konfiguriert' }
+  const teams: any[] = store.get('teams', []) as any[]
+  const team = teams.find(t => t.inviteCode === sync.token) || teams[0]
+  if (!team) return { success: false, error: 'Kein Team gefunden' }
+  try {
+    const res = await fetch(`${sync.url.replace(/\/$/, '')}/team`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Team-Token': sync.token },
+      body: JSON.stringify({ name: team.name, members: team.members, inviteCode: team.inviteCode }),
+    })
+    if (!res.ok) throw new Error(await res.text())
+    return { success: true }
+  } catch (err: any) {
+    return { success: false, error: err.message }
+  }
+})
+
 ipcMain.handle('export-settings', async () => {
-  const data = { apiKeys: store.get('apiKeys', {}), budgets: store.get('budgets', {}), remoteServers: store.get('remoteServers', []), teams: store.get('teams', []), settings: { refreshMinutes: store.get('refreshMinutes', 15), autoLockMinutes: store.get('autoLockMinutes', 0) } }
+  const data = { apiKeys: store.get('apiKeys', {}), budgets: store.get('budgets', {}), remoteServers: store.get('remoteServers', []), teams: store.get('teams', []), syncSettings: store.get('syncSettings', {}), settings: { refreshMinutes: store.get('refreshMinutes', 15), autoLockMinutes: store.get('autoLockMinutes', 0) } }
   return JSON.stringify(data, null, 2)
 })
 
@@ -272,6 +320,7 @@ ipcMain.handle('import-settings', async (_, json: string) => {
     if (data.budgets) store.set('budgets', data.budgets)
     if (data.remoteServers) store.set('remoteServers', data.remoteServers)
     if (data.teams) store.set('teams', data.teams)
+    if (data.syncSettings) store.set('syncSettings', data.syncSettings)
     return { success: true }
   } catch { return { success: false } }
 })
