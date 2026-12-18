@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Unlock, Shield, Network, Upload } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Shield, Network, Upload, Users, UserPlus, Crown, Eye, User } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 const allProviders = [
@@ -25,9 +25,11 @@ const allProviders = [
 ]
 
 type RemoteServer = { id: string; name: string; host: string; port: number; type: string; sshUser?: string; sshPassword?: string; sshKey?: string }
+type TeamMember = { id: string; name: string; email: string; role: string; joined: string }
+type Team = { id: string; name: string; created: string; inviteCode: string; members: TeamMember[] }
 
 export default function App() {
-  const [tab, setTab] = useState<'dashboard' | 'remote' | 'security'>('dashboard')
+  const [tab, setTab] = useState<'dashboard' | 'remote' | 'security' | 'team'>('dashboard')
   const [locked, setLocked] = useState(false)
   const [password, setPassword] = useState('')
   const [keys, setKeys] = useState<Record<string, string>>({})
@@ -48,6 +50,12 @@ export default function App() {
   const [newServer, setNewServer] = useState({ name: '', host: '', port: 11434, sshUser: '', sshPassword: '', sshKey: '' })
   const [newPassword, setNewPassword] = useState('')
   const [autoLock, setAutoLock] = useState(5)
+
+  // Team state
+  const [teams, setTeams] = useState<Team[]>([])
+  const [selectedTeam, setSelectedTeam] = useState<string | null>(null)
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newMember, setNewMember] = useState({ name: '', email: '', role: 'member' })
 
   useEffect(() => {
     const init = async () => {
@@ -70,6 +78,10 @@ export default function App() {
       setServers(remote)
       const net = await window.api?.getNetworkStatus()
       setNetwork(net || {})
+
+      const t = await window.api?.getTeams() || []
+      setTeams(t)
+      if (t.length > 0) setSelectedTeam(t[0].id)
 
       if (!sec?.hasMasterPassword) {
         refreshAll(k)
@@ -95,9 +107,7 @@ export default function App() {
       setKeys(k)
       refreshAll(k)
       refreshRemotes()
-    } else {
-      alert('Falsches Passwort')
-    }
+    } else alert('Falsches Passwort')
   }
 
   const setMaster = async () => {
@@ -142,10 +152,7 @@ export default function App() {
   const addServer = async () => {
     if (!newServer.name || !newServer.host) return
     const id = Date.now().toString()
-    const updated = [...servers, {
-      id, name: newServer.name, host: newServer.host, port: newServer.port || 11434, type: 'ollama',
-      sshUser: newServer.sshUser || undefined, sshPassword: newServer.sshPassword || undefined, sshKey: newServer.sshKey || undefined,
-    }]
+    const updated = [...servers, { id, name: newServer.name, host: newServer.host, port: newServer.port || 11434, type: 'ollama', sshUser: newServer.sshUser || undefined, sshPassword: newServer.sshPassword || undefined, sshKey: newServer.sshKey || undefined }]
     setServers(updated)
     await window.api?.saveRemoteServers(updated)
     setNewServer({ name: '', host: '', port: 11434, sshUser: '', sshPassword: '', sshKey: '' })
@@ -156,6 +163,33 @@ export default function App() {
     const updated = servers.filter(s => s.id !== id)
     setServers(updated)
     await window.api?.saveRemoteServers(updated)
+  }
+
+  const createTeam = async () => {
+    if (!newTeamName.trim()) return
+    const updated = await window.api?.createTeam(newTeamName.trim())
+    setTeams(updated || [])
+    setNewTeamName('')
+    if (updated?.length) setSelectedTeam(updated[updated.length - 1].id)
+  }
+
+  const addMember = async () => {
+    if (!selectedTeam || !newMember.name) return
+    const updated = await window.api?.addTeamMember({ teamId: selectedTeam, ...newMember })
+    setTeams(updated || [])
+    setNewMember({ name: '', email: '', role: 'member' })
+  }
+
+  const changeRole = async (memberId: string, role: string) => {
+    if (!selectedTeam) return
+    const updated = await window.api?.updateTeamMember({ teamId: selectedTeam, memberId, role })
+    setTeams(updated || [])
+  }
+
+  const removeMember = async (memberId: string) => {
+    if (!selectedTeam) return
+    const updated = await window.api?.removeTeamMember({ teamId: selectedTeam, memberId })
+    setTeams(updated || [])
   }
 
   const saveKey = (provider: string, value: string) => {
@@ -199,10 +233,8 @@ export default function App() {
       const file = e.target.files[0]
       const text = await file.text()
       const res = await window.api?.importSettings(text)
-      if (res?.success) {
-        alert('Import erfolgreich. Bitte neu laden.')
-        location.reload()
-      } else alert('Import fehlgeschlagen')
+      if (res?.success) { alert('Import erfolgreich. Bitte neu laden.'); location.reload() }
+      else alert('Import fehlgeschlagen')
     }
     input.click()
   }
@@ -237,6 +269,8 @@ export default function App() {
     return gb >= 1 ? `${gb.toFixed(1)} GB` : `${(bytes / (1024 ** 2)).toFixed(0)} MB`
   }
 
+  const currentTeam = teams.find(t => t.id === selectedTeam)
+
   if (locked) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 to-slate-950 text-white">
@@ -255,9 +289,7 @@ export default function App() {
     <div className="min-h-screen p-6 bg-gradient-to-br from-slate-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-500">
       <header className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-2xl bg-indigo-500/10 dark:bg-indigo-500/20">
-            <Activity className="w-8 h-8 text-indigo-500" />
-          </div>
+          <div className="p-2 rounded-2xl bg-indigo-500/10 dark:bg-indigo-500/20"><Activity className="w-8 h-8 text-indigo-500" /></div>
           <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">AI Usage Hub</h1>
         </div>
         <div className="flex gap-2">
@@ -268,10 +300,11 @@ export default function App() {
         </div>
       </header>
 
-      <div className="flex gap-2 mb-8">
+      <div className="flex gap-2 mb-8 flex-wrap">
         <button onClick={() => setTab('dashboard')} className={`px-5 py-2.5 rounded-2xl font-medium transition ${tab === 'dashboard' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}>Dashboard</button>
         <button onClick={() => setTab('remote')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'remote' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Server className="w-4 h-4" /> Remote</button>
-        <button onClick={() => setTab('security')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'security' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Shield className="w-4 h-4" /> Sicherheit & Netzwerk</button>
+        <button onClick={() => setTab('team')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'team' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Users className="w-4 h-4" /> Team</button>
+        <button onClick={() => setTab('security')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'security' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Shield className="w-4 h-4" /> Sicherheit</button>
       </div>
 
       {tab === 'dashboard' && (
@@ -281,7 +314,6 @@ export default function App() {
             <div className="glass rounded-2xl p-6 text-center"><p className="text-sm text-slate-500 mb-1">Gesamt-Budget</p><p className="text-3xl font-bold">${totalBudget.toFixed(2)}</p></div>
             <div className="glass rounded-2xl p-6 text-center"><p className="text-sm text-slate-500 mb-1">Noch übrig</p><p className={`text-3xl font-bold ${totalRemaining !== null && totalRemaining < totalBudget * 0.2 ? 'text-red-500' : 'text-emerald-500'}`}>{totalRemaining !== null ? `$${totalRemaining.toFixed(2)}` : '–'}</p></div>
           </div>
-
           {showSettings && (
             <div className="mb-8 p-6 glass rounded-3xl shadow-2xl">
               <h2 className="text-xl font-semibold mb-4">Einstellungen</h2>
@@ -298,7 +330,6 @@ export default function App() {
               </div>
             </div>
           )}
-
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-10">
             {usage.map(u => {
               const budget = budgets[u.id] || 0
@@ -331,7 +362,6 @@ export default function App() {
               )
             })}
           </div>
-
           <div className="glass rounded-3xl shadow-2xl p-6 mb-8">
             <h2 className="text-xl font-semibold mb-4">Verbrauchstrend (letzte 14 Tage)</h2>
             {chartData.length > 0 ? (
@@ -365,7 +395,6 @@ export default function App() {
             </div>
             <button onClick={addServer} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2"><Plus className="w-4 h-4" /> Hinzufügen</button>
           </div>
-
           <div className="grid gap-6 md:grid-cols-2">
             {servers.map(srv => {
               const st = serverStatus[srv.id] || {}
@@ -398,6 +427,90 @@ export default function App() {
         </div>
       )}
 
+      {tab === 'team' && (
+        <div>
+          <div className="glass rounded-3xl p-6 mb-8">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Users className="w-5 h-5" /> Team & Enterprise</h2>
+            <p className="text-sm text-slate-500 mb-4">Erstelle Teams, lade Mitglieder ein und verwalte Rollen. Invite-Codes können geteilt werden. Bei Export/Import werden Teams mitübernommen.</p>
+            <div className="flex gap-3 mb-6">
+              <input value={newTeamName} onChange={e => setNewTeamName(e.target.value)} placeholder="Team-Name (z.B. Engineering)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl flex-1" />
+              <button onClick={createTeam} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2"><Plus className="w-4 h-4" /> Team erstellen</button>
+            </div>
+            {teams.length > 0 && (
+              <div className="flex gap-2 mb-4 flex-wrap">
+                {teams.map(t => (
+                  <button key={t.id} onClick={() => setSelectedTeam(t.id)} className={`px-4 py-2 rounded-2xl text-sm ${selectedTeam === t.id ? 'bg-indigo-500 text-white' : 'glass'}`}>{t.name}</button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {currentTeam && (
+            <div className="glass rounded-3xl p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">{currentTeam.name}</h3>
+                <div className="text-sm text-slate-500">Invite-Code: <span className="font-mono font-bold text-indigo-500">{currentTeam.inviteCode}</span></div>
+              </div>
+
+              <div className="mb-6">
+                <h4 className="font-medium mb-3 flex items-center gap-2"><UserPlus className="w-4 h-4" /> Mitglied hinzufügen</h4>
+                <div className="grid gap-3 md:grid-cols-4">
+                  <input value={newMember.name} onChange={e => setNewMember({ ...newMember, name: e.target.value })} placeholder="Name" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                  <input value={newMember.email} onChange={e => setNewMember({ ...newMember, email: e.target.value })} placeholder="E-Mail (optional)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                  <select value={newMember.role} onChange={e => setNewMember({ ...newMember, role: e.target.value })} className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
+                    <option value="admin">Admin</option>
+                    <option value="member">Member</option>
+                    <option value="viewer">Viewer</option>
+                  </select>
+                  <button onClick={addMember} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl">Hinzufügen</button>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-medium mb-3">Mitglieder ({currentTeam.members.length})</h4>
+                <div className="space-y-2">
+                  {currentTeam.members.map(m => (
+                    <div key={m.id} className="flex items-center justify-between bg-white/30 dark:bg-slate-800/40 px-4 py-3 rounded-2xl">
+                      <div className="flex items-center gap-3">
+                        {m.role === 'owner' && <Crown className="w-4 h-4 text-amber-500" />}
+                        {m.role === 'admin' && <Shield className="w-4 h-4 text-indigo-500" />}
+                        {m.role === 'member' && <User className="w-4 h-4 text-slate-500" />}
+                        {m.role === 'viewer' && <Eye className="w-4 h-4 text-slate-400" />}
+                        <div>
+                          <p className="font-medium">{m.name}</p>
+                          {m.email && <p className="text-xs text-slate-500">{m.email}</p>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {m.role !== 'owner' && (
+                          <>
+                            <select value={m.role} onChange={e => changeRole(m.id, e.target.value)} className="text-sm px-2 py-1 bg-white/50 dark:bg-slate-800/50 rounded-lg">
+                              <option value="admin">Admin</option>
+                              <option value="member">Member</option>
+                              <option value="viewer">Viewer</option>
+                            </select>
+                            <button onClick={() => removeMember(m.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded"><Trash2 className="w-4 h-4" /></button>
+                          </>
+                        )}
+                        {m.role === 'owner' && <span className="text-xs text-amber-500 font-medium">Owner</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {teams.length === 0 && (
+            <div className="text-center py-16 text-slate-500">
+              <Users className="w-12 h-12 mx-auto mb-3 opacity-40" />
+              <p>Noch kein Team erstellt.</p>
+              <p className="text-sm">Erstelle oben ein Team, um Mitglieder einzuladen und Rollen zu verwalten.</p>
+            </div>
+          )}
+        </div>
+      )}
+
       {tab === 'security' && (
         <div className="space-y-8">
           <div className="glass rounded-3xl p-6">
@@ -420,40 +533,28 @@ export default function App() {
               </div>
             </div>
           </div>
-
           <div className="glass rounded-3xl p-6">
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Network className="w-5 h-5" /> Netzwerk & VPN</h2>
             <div className="grid gap-4 md:grid-cols-3">
-              <div className={`p-4 rounded-2xl ${network.tailscale ? 'bg-green-500/10' : 'bg-slate-500/10'}`}>
-                <p className="font-medium">Tailscale</p>
-                <p className={network.tailscale ? 'text-green-500' : 'text-slate-500'}>{network.tailscale ? 'Aktiv' : 'Nicht erkannt'}</p>
-                <p className="text-xs text-slate-500 mt-1">Empfohlen für sichere Remote-Server</p>
-              </div>
-              <div className={`p-4 rounded-2xl ${network.cloudflareWarp ? 'bg-orange-500/10' : 'bg-slate-500/10'}`}>
-                <p className="font-medium">Cloudflare WARP</p>
-                <p className={network.cloudflareWarp ? 'text-orange-500' : 'text-slate-500'}>{network.cloudflareWarp ? 'Verbunden' : 'Nicht aktiv'}</p>
-              </div>
-              <div className={`p-4 rounded-2xl ${network.vpnActive ? 'bg-blue-500/10' : 'bg-slate-500/10'}`}>
-                <p className="font-medium">VPN / Tunnel</p>
-                <p className={network.vpnActive ? 'text-blue-500' : 'text-slate-500'}>{network.vpnActive ? 'Erkannt' : 'Kein Interface'}</p>
-              </div>
+              <div className={`p-4 rounded-2xl ${network.tailscale ? 'bg-green-500/10' : 'bg-slate-500/10'}`}><p className="font-medium">Tailscale</p><p className={network.tailscale ? 'text-green-500' : 'text-slate-500'}>{network.tailscale ? 'Aktiv' : 'Nicht erkannt'}</p><p className="text-xs text-slate-500 mt-1">Empfohlen für sichere Remote-Server</p></div>
+              <div className={`p-4 rounded-2xl ${network.cloudflareWarp ? 'bg-orange-500/10' : 'bg-slate-500/10'}`}><p className="font-medium">Cloudflare WARP</p><p className={network.cloudflareWarp ? 'text-orange-500' : 'text-slate-500'}>{network.cloudflareWarp ? 'Verbunden' : 'Nicht aktiv'}</p></div>
+              <div className={`p-4 rounded-2xl ${network.vpnActive ? 'bg-blue-500/10' : 'bg-slate-500/10'}`}><p className="font-medium">VPN / Tunnel</p><p className={network.vpnActive ? 'text-blue-500' : 'text-slate-500'}>{network.vpnActive ? 'Erkannt' : 'Kein Interface'}</p></div>
             </div>
-            <p className="text-sm text-slate-500 mt-4">Tipp: Nutze Tailscale oder Cloudflare Tunnel, um Ollama-Server sicher von überall zu erreichen. Host einfach als Tailscale-IP oder Cloudflare-Hostname eintragen.</p>
+            <p className="text-sm text-slate-500 mt-4">Tipp: Nutze Tailscale oder Cloudflare Tunnel, um Ollama-Server sicher von überall zu erreichen.</p>
           </div>
-
           <div className="glass rounded-3xl p-6">
             <h2 className="text-xl font-semibold mb-4">Einstellungen exportieren / importieren</h2>
             <div className="flex gap-3">
               <button onClick={exportSettings} className="px-5 py-2.5 glass rounded-2xl flex items-center gap-2"><Download className="w-4 h-4" /> Export</button>
               <button onClick={importSettings} className="px-5 py-2.5 glass rounded-2xl flex items-center gap-2"><Upload className="w-4 h-4" /> Import</button>
             </div>
-            <p className="text-xs text-slate-500 mt-2">Enthält Keys, Budgets und Remote-Server. Bei aktivem Master-Passwort ist die Datei nicht zusätzlich verschlüsselt – sicher aufbewahren.</p>
+            <p className="text-xs text-slate-500 mt-2">Enthält Keys, Budgets, Remote-Server und Teams.</p>
           </div>
         </div>
       )}
 
       <footer className="mt-10 text-center text-sm text-slate-500">
-        AI Usage Hub · Lokal-first · Verschlüsselt · Remote + SSH · Tailscale / Cloudflare · v1.2
+        AI Usage Hub · Lokal-first · Team-Management · Verschlüsselt · Remote + SSH · Tailscale / Cloudflare
       </footer>
     </div>
   )
