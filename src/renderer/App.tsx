@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Shield, Network, Upload, Users, UserPlus, Crown, Eye, User } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Shield, Network, Upload, Users, UserPlus, Crown, Eye, User, FolderOpen, Pin } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 const allProviders = [
@@ -29,10 +29,11 @@ type TeamMember = { id: string; name: string; email: string; role: string; joine
 type Team = { id: string; name: string; created: string; inviteCode: string; members: TeamMember[] }
 
 export default function App() {
-  const [tab, setTab] = useState<'dashboard' | 'remote' | 'security' | 'team'>('dashboard')
+  const [tab, setTab] = useState<'dashboard' | 'remote' | 'security' | 'team' | 'projects'>('dashboard')
   const [locked, setLocked] = useState(false)
   const [password, setPassword] = useState('')
   const [keys, setKeys] = useState<Record<string, string>>({})
+  const [orgKeys, setOrgKeys] = useState<Record<string, string>>({})
   const [teamIds, setTeamIds] = useState<Record<string, string>>({})
   const [budgets, setBudgets] = useState<Record<string, number>>({})
   const [usage, setUsage] = useState<any[]>([])
@@ -50,20 +51,29 @@ export default function App() {
   const [newServer, setNewServer] = useState({ name: '', host: '', port: 11434, sshUser: '', sshPassword: '', sshKey: '' })
   const [newPassword, setNewPassword] = useState('')
   const [autoLock, setAutoLock] = useState(5)
+  const [alwaysOnTop, setAlwaysOnTop] = useState(false)
 
   const [teams, setTeams] = useState<Team[]>([])
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null)
   const [newTeamName, setNewTeamName] = useState('')
   const [newMember, setNewMember] = useState({ name: '', email: '', role: 'member' })
+  const [syncSettings, setSyncSettings] = useState({ url: '', token: '' })
+  const [syncStatus, setSyncStatus] = useState('')
+
+  const [projects, setProjects] = useState<any[]>([])
+  const [newProject, setNewProject] = useState('')
 
   useEffect(() => {
     const init = async () => {
       const sec = await window.api?.getSecuritySettings()
       setSecurity(sec || {})
+      setAlwaysOnTop(!!sec?.alwaysOnTop)
       if (sec?.hasMasterPassword) setLocked(true)
 
       const k = await window.api?.getKeys() || {}
       setKeys(k)
+      const ok = await window.api?.getOrgKeys() || {}
+      setOrgKeys(ok)
       const b = await window.api?.getBudgets() || {}
       setBudgets(b)
       const h = await window.api?.getHistory() || []
@@ -81,6 +91,12 @@ export default function App() {
       const t = await window.api?.getTeams() || []
       setTeams(t)
       if (t.length > 0) setSelectedTeam(t[0].id)
+
+      const ss = await window.api?.getSyncSettings()
+      setSyncSettings(ss || { url: '', token: '' })
+
+      const p = await window.api?.getProjects() || []
+      setProjects(p)
 
       if (!sec?.hasMasterPassword) {
         refreshAll(k)
@@ -197,6 +213,12 @@ export default function App() {
     window.api?.saveKeys(newKeys)
   }
 
+  const saveOrgKey = (provider: string, value: string) => {
+    const newKeys = { ...orgKeys, [provider]: value }
+    setOrgKeys(newKeys)
+    window.api?.saveOrgKeys(newKeys)
+  }
+
   const saveBudget = (provider: string, value: string) => {
     const num = parseFloat(value) || 0
     const newB = { ...budgets, [provider]: num }
@@ -212,6 +234,38 @@ export default function App() {
   const saveAutoLock = async (val: number) => {
     setAutoLock(val)
     await window.api?.saveSecuritySettings({ autoLockMinutes: val })
+  }
+
+  const toggleAlwaysOnTop = async () => {
+    const next = !alwaysOnTop
+    setAlwaysOnTop(next)
+    await window.api?.saveSecuritySettings({ alwaysOnTop: next })
+  }
+
+  const saveSync = async () => {
+    await window.api?.saveSyncSettings(syncSettings)
+    setSyncStatus('Gespeichert')
+  }
+
+  const doSyncPull = async () => {
+    setSyncStatus('Pull...')
+    const res = await window.api?.syncPull()
+    setSyncStatus(res?.success ? 'Pull erfolgreich' : res?.error || 'Fehler')
+    if (res?.teams) setTeams(res.teams)
+  }
+
+  const doSyncPush = async () => {
+    setSyncStatus('Push...')
+    const res = await window.api?.syncPush()
+    setSyncStatus(res?.success ? 'Push erfolgreich' : res?.error || 'Fehler')
+  }
+
+  const addProject = async () => {
+    if (!newProject.trim()) return
+    const updated = [...projects, { id: Date.now().toString(), name: newProject.trim() }]
+    setProjects(updated)
+    await window.api?.saveProjects(updated)
+    setNewProject('')
   }
 
   const exportSettings = async () => {
@@ -303,6 +357,7 @@ export default function App() {
         <button onClick={() => setTab('dashboard')} className={`px-5 py-2.5 rounded-2xl font-medium transition ${tab === 'dashboard' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}>Dashboard</button>
         <button onClick={() => setTab('remote')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'remote' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Server className="w-4 h-4" /> Remote</button>
         <button onClick={() => setTab('team')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'team' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Users className="w-4 h-4" /> Team</button>
+        <button onClick={() => setTab('projects')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'projects' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><FolderOpen className="w-4 h-4" /> Projekte</button>
         <button onClick={() => setTab('security')} className={`px-5 py-2.5 rounded-2xl font-medium transition flex items-center gap-2 ${tab === 'security' ? 'bg-indigo-500 text-white shadow-lg' : 'glass'}`}><Shield className="w-4 h-4" /> Sicherheit</button>
       </div>
 
@@ -316,12 +371,20 @@ export default function App() {
           {showSettings && (
             <div className="mb-8 p-6 glass rounded-3xl shadow-2xl">
               <h2 className="text-xl font-semibold mb-4">Einstellungen</h2>
-              <div className="mb-6"><label className="block text-sm mb-1">Auto-Refresh (Minuten)</label><input type="number" value={refreshMinutes} onChange={e => saveRefresh(parseInt(e.target.value) || 0)} className="w-32 px-3 py-2 bg-white/50 dark:bg-slate-800/50 rounded-xl" /></div>
+              <div className="mb-6 flex items-center gap-4">
+                <div><label className="block text-sm mb-1">Auto-Refresh (Minuten)</label><input type="number" value={refreshMinutes} onChange={e => saveRefresh(parseInt(e.target.value) || 0)} className="w-32 px-3 py-2 bg-white/50 dark:bg-slate-800/50 rounded-xl" /></div>
+                <button onClick={toggleAlwaysOnTop} className={`px-4 py-2 rounded-xl flex items-center gap-2 ${alwaysOnTop ? 'bg-indigo-500 text-white' : 'glass'}`}><Pin className="w-4 h-4" /> Always on Top</button>
+              </div>
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {allProviders.map(p => (
                   <div key={p.id} className="space-y-3">
                     <h3 className="font-medium flex items-center gap-2 text-sm"><div className={`w-2 h-2 rounded-full ${p.bg}`} />{p.name}</h3>
-                    {p.id !== 'ollama' && <input type="password" value={keys[p.id] || ''} onChange={e => saveKey(p.id, e.target.value)} placeholder="API Key" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 border rounded-xl" />}
+                    {p.id !== 'ollama' && (
+                      <>
+                        <input type="password" value={keys[p.id] || ''} onChange={e => saveKey(p.id, e.target.value)} placeholder="Persönlicher Key" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 border rounded-xl" />
+                        <input type="password" value={orgKeys[p.id] || ''} onChange={e => saveOrgKey(p.id, e.target.value)} placeholder="Org-/Admin-Key" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 border rounded-xl" />
+                      </>
+                    )}
                     {p.id === 'xai' && <input value={teamIds[p.id] || ''} onChange={e => setTeamIds({ ...teamIds, [p.id]: e.target.value })} placeholder="Team-ID" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 border rounded-xl" />}
                     <input type="number" value={budgets[p.id] || ''} onChange={e => saveBudget(p.id, e.target.value)} placeholder="Budget $" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 border rounded-xl" />
                   </div>
@@ -395,6 +458,111 @@ export default function App() {
         </>
       )}
 
+      {tab === 'team' && (
+        <div>
+          <div className="glass rounded-3xl p-6 mb-8">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Users className="w-5 h-5" /> Team & Enterprise</h2>
+            <div className="mb-6 p-4 bg-indigo-500/5 rounded-2xl">
+              <h3 className="font-medium mb-2">Cloudflare / Self-Hosted Sync</h3>
+              <div className="grid gap-2 md:grid-cols-2 mb-3">
+                <input value={syncSettings.url} onChange={e => setSyncSettings({ ...syncSettings, url: e.target.value })} placeholder="Worker-URL (z.B. https://...workers.dev)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <input value={syncSettings.token} onChange={e => setSyncSettings({ ...syncSettings, token: e.target.value })} placeholder="Team-Token / Invite-Code" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                <button onClick={saveSync} className="px-4 py-2 glass rounded-xl">Speichern</button>
+                <button onClick={doSyncPull} className="px-4 py-2 bg-indigo-500 text-white rounded-xl">Pull</button>
+                <button onClick={doSyncPush} className="px-4 py-2 bg-emerald-500 text-white rounded-xl">Push</button>
+                {syncStatus && <span className="text-sm self-center text-slate-500">{syncStatus}</span>}
+              </div>
+            </div>
+            <div className="flex gap-3 mb-6">
+              <input value={newTeamName} onChange={e => setNewTeamName(e.target.value)} placeholder="Team-Name" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl flex-1" />
+              <button onClick={createTeam} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2"><Plus className="w-4 h-4" /> Team erstellen</button>
+            </div>
+            {teams.length > 0 && (
+              <div className="flex gap-2 mb-4 flex-wrap">
+                {teams.map(t => (
+                  <button key={t.id} onClick={() => setSelectedTeam(t.id)} className={`px-4 py-2 rounded-2xl text-sm ${selectedTeam === t.id ? 'bg-indigo-500 text-white' : 'glass'}`}>{t.name}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {currentTeam && (
+            <div className="glass rounded-3xl p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">{currentTeam.name}</h3>
+                <div className="text-sm text-slate-500">Invite-Code: <span className="font-mono font-bold text-indigo-500">{currentTeam.inviteCode}</span></div>
+              </div>
+              <div className="mb-6">
+                <h4 className="font-medium mb-3 flex items-center gap-2"><UserPlus className="w-4 h-4" /> Mitglied hinzufügen</h4>
+                <div className="grid gap-3 md:grid-cols-4">
+                  <input value={newMember.name} onChange={e => setNewMember({ ...newMember, name: e.target.value })} placeholder="Name" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                  <input value={newMember.email} onChange={e => setNewMember({ ...newMember, email: e.target.value })} placeholder="E-Mail" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                  <select value={newMember.role} onChange={e => setNewMember({ ...newMember, role: e.target.value })} className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
+                    <option value="admin">Admin</option>
+                    <option value="member">Member</option>
+                    <option value="viewer">Viewer</option>
+                  </select>
+                  <button onClick={addMember} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl">Hinzufügen</button>
+                </div>
+              </div>
+              <div>
+                <h4 className="font-medium mb-3">Mitglieder ({currentTeam.members.length})</h4>
+                <div className="space-y-2">
+                  {currentTeam.members.map(m => (
+                    <div key={m.id} className="flex items-center justify-between bg-white/30 dark:bg-slate-800/40 px-4 py-3 rounded-2xl">
+                      <div className="flex items-center gap-3">
+                        {m.role === 'owner' && <Crown className="w-4 h-4 text-amber-500" />}
+                        {m.role === 'admin' && <Shield className="w-4 h-4 text-indigo-500" />}
+                        {m.role === 'member' && <User className="w-4 h-4 text-slate-500" />}
+                        {m.role === 'viewer' && <Eye className="w-4 h-4 text-slate-400" />}
+                        <div>
+                          <p className="font-medium">{m.name}</p>
+                          {m.email && <p className="text-xs text-slate-500">{m.email}</p>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {m.role !== 'owner' && (
+                          <>
+                            <select value={m.role} onChange={e => changeRole(m.id, e.target.value)} className="text-sm px-2 py-1 bg-white/50 dark:bg-slate-800/50 rounded-lg">
+                              <option value="admin">Admin</option>
+                              <option value="member">Member</option>
+                              <option value="viewer">Viewer</option>
+                            </select>
+                            <button onClick={() => removeMember(m.id)} className="p-1.5 text-red-500"><Trash2 className="w-4 h-4" /></button>
+                          </>
+                        )}
+                        {m.role === 'owner' && <span className="text-xs text-amber-500 font-medium">Owner</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'projects' && (
+        <div className="glass rounded-3xl p-6">
+          <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><FolderOpen className="w-5 h-5" /> Projekte & Tags</h2>
+          <p className="text-sm text-slate-500 mb-4">Verbrauch kann manuell Projekten zugeordnet werden (in History gespeichert).</p>
+          <div className="flex gap-3 mb-6">
+            <input value={newProject} onChange={e => setNewProject(e.target.value)} placeholder="Neues Projekt" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl flex-1" />
+            <button onClick={addProject} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl">Hinzufügen</button>
+          </div>
+          <div className="space-y-2">
+            {projects.map(p => (
+              <div key={p.id} className="flex items-center justify-between bg-white/30 dark:bg-slate-800/40 px-4 py-3 rounded-2xl">
+                <span>{p.name}</span>
+                <button onClick={() => { const u = projects.filter(x => x.id !== p.id); setProjects(u); window.api?.saveProjects(u) }} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            ))}
+            {projects.length === 0 && <p className="text-slate-500 text-center py-8">Keine Projekte.</p>}
+          </div>
+        </div>
+      )}
+
       {tab === 'remote' && (
         <div>
           <div className="glass rounded-3xl p-6 mb-8">
@@ -442,89 +610,6 @@ export default function App() {
         </div>
       )}
 
-      {tab === 'team' && (
-        <div>
-          <div className="glass rounded-3xl p-6 mb-8">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Users className="w-5 h-5" /> Team & Enterprise</h2>
-            <p className="text-sm text-slate-500 mb-4">Erstelle Teams, lade Mitglieder ein und verwalte Rollen. Invite-Codes können geteilt werden.</p>
-            <div className="flex gap-3 mb-6">
-              <input value={newTeamName} onChange={e => setNewTeamName(e.target.value)} placeholder="Team-Name (z.B. Engineering)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl flex-1" />
-              <button onClick={createTeam} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2"><Plus className="w-4 h-4" /> Team erstellen</button>
-            </div>
-            {teams.length > 0 && (
-              <div className="flex gap-2 mb-4 flex-wrap">
-                {teams.map(t => (
-                  <button key={t.id} onClick={() => setSelectedTeam(t.id)} className={`px-4 py-2 rounded-2xl text-sm ${selectedTeam === t.id ? 'bg-indigo-500 text-white' : 'glass'}`}>{t.name}</button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {currentTeam && (
-            <div className="glass rounded-3xl p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">{currentTeam.name}</h3>
-                <div className="text-sm text-slate-500">Invite-Code: <span className="font-mono font-bold text-indigo-500">{currentTeam.inviteCode}</span></div>
-              </div>
-
-              <div className="mb-6">
-                <h4 className="font-medium mb-3 flex items-center gap-2"><UserPlus className="w-4 h-4" /> Mitglied hinzufügen</h4>
-                <div className="grid gap-3 md:grid-cols-4">
-                  <input value={newMember.name} onChange={e => setNewMember({ ...newMember, name: e.target.value })} placeholder="Name" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                  <input value={newMember.email} onChange={e => setNewMember({ ...newMember, email: e.target.value })} placeholder="E-Mail (optional)" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                  <select value={newMember.role} onChange={e => setNewMember({ ...newMember, role: e.target.value })} className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
-                    <option value="admin">Admin</option>
-                    <option value="member">Member</option>
-                    <option value="viewer">Viewer</option>
-                  </select>
-                  <button onClick={addMember} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl">Hinzufügen</button>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-medium mb-3">Mitglieder ({currentTeam.members.length})</h4>
-                <div className="space-y-2">
-                  {currentTeam.members.map(m => (
-                    <div key={m.id} className="flex items-center justify-between bg-white/30 dark:bg-slate-800/40 px-4 py-3 rounded-2xl">
-                      <div className="flex items-center gap-3">
-                        {m.role === 'owner' && <Crown className="w-4 h-4 text-amber-500" />}
-                        {m.role === 'admin' && <Shield className="w-4 h-4 text-indigo-500" />}
-                        {m.role === 'member' && <User className="w-4 h-4 text-slate-500" />}
-                        {m.role === 'viewer' && <Eye className="w-4 h-4 text-slate-400" />}
-                        <div>
-                          <p className="font-medium">{m.name}</p>
-                          {m.email && <p className="text-xs text-slate-500">{m.email}</p>}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {m.role !== 'owner' && (
-                          <>
-                            <select value={m.role} onChange={e => changeRole(m.id, e.target.value)} className="text-sm px-2 py-1 bg-white/50 dark:bg-slate-800/50 rounded-lg">
-                              <option value="admin">Admin</option>
-                              <option value="member">Member</option>
-                              <option value="viewer">Viewer</option>
-                            </select>
-                            <button onClick={() => removeMember(m.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded"><Trash2 className="w-4 h-4" /></button>
-                          </>
-                        )}
-                        {m.role === 'owner' && <span className="text-xs text-amber-500 font-medium">Owner</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {teams.length === 0 && (
-            <div className="text-center py-16 text-slate-500">
-              <Users className="w-12 h-12 mx-auto mb-3 opacity-40" />
-              <p>Noch kein Team erstellt.</p>
-            </div>
-          )}
-        </div>
-      )}
-
       {tab === 'security' && (
         <div className="space-y-8">
           <div className="glass rounded-3xl p-6">
@@ -545,6 +630,7 @@ export default function App() {
                 <label className="block text-sm mb-1">Auto-Lock nach Minuten (0 = aus)</label>
                 <input type="number" value={autoLock} onChange={e => saveAutoLock(parseInt(e.target.value) || 0)} className="w-32 px-3 py-2 bg-white/50 dark:bg-slate-800/50 rounded-xl" />
               </div>
+              <button onClick={toggleAlwaysOnTop} className={`px-4 py-2 rounded-xl flex items-center gap-2 ${alwaysOnTop ? 'bg-indigo-500 text-white' : 'glass'}`}><Pin className="w-4 h-4" /> Always on Top {alwaysOnTop ? 'an' : 'aus'}</button>
             </div>
           </div>
           <div className="glass rounded-3xl p-6">
@@ -566,7 +652,7 @@ export default function App() {
       )}
 
       <footer className="mt-10 text-center text-sm text-slate-500">
-        AI Usage Hub · Lokal-first · Team-Management · Organisationsmitglieder · Verschlüsselt
+        AI Usage Hub · Multi-Keys · Projekte · Sync · Always-on-top · Team · Remote
       </footer>
     </div>
   )
