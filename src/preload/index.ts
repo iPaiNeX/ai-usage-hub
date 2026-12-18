@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('api', {
   getHistory: () => ipcRenderer.invoke('get-history'),
   getTheme: () => ipcRenderer.invoke('get-theme'),
   saveTheme: (t: string) => ipcRenderer.invoke('save-theme', t),
+  getSettings: () => ipcRenderer.invoke('get-settings'),
+  saveSettings: (s: any) => ipcRenderer.invoke('save-settings', s),
   fetchUsage: (provider: string, key: string, extra?: any) => ipcRenderer.invoke('fetch-usage', provider, key, extra),
   exportCSV: () => ipcRenderer.invoke('export-csv'),
   onRefresh: (cb: () => void) => ipcRenderer.on('refresh-requested', cb),

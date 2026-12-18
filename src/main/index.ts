@@ -1,18 +1,17 @@
 import { app, BrowserWindow, ipcMain, Tray, Menu, Notification } from 'electron'
 import path from 'node:path'
 import Store from 'electron-store'
-import { fetchOpenAI } from './providers/openai'
-import { fetchAnthropic } from './providers/anthropic'
-import { fetchXAI } from './providers/xai'
+import { providers } from './providers'
 
 const store = new Store()
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let refreshInterval: NodeJS.Timeout | null = null
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
-    height: 860,
+    height: 900,
     minWidth: 960,
     minHeight: 640,
     title: 'AI Usage Hub',
@@ -40,26 +39,40 @@ function createWindow() {
 }
 
 function createTray() {
-  // Simple tray (icon would be better, using empty for now)
-  tray = new Tray(path.join(__dirname, '../../assets/icon.png')) // fallback if no icon
-  const contextMenu = Menu.buildFromTemplate([
-    { label: 'Dashboard öffnen', click: () => mainWindow?.show() },
-    { label: 'Aktualisieren', click: () => mainWindow?.webContents.send('refresh-requested') },
-    { type: 'separator' },
-    { label: 'Beenden', click: () => app.quit() },
-  ])
-  tray.setToolTip('AI Usage Hub')
-  tray.setContextMenu(contextMenu)
-  tray.on('click', () => mainWindow?.show())
+  try {
+    tray = new Tray(path.join(__dirname, '../../assets/icon.png'))
+    const contextMenu = Menu.buildFromTemplate([
+      { label: 'Dashboard öffnen', click: () => mainWindow?.show() },
+      { label: 'Aktualisieren', click: () => mainWindow?.webContents.send('refresh-requested') },
+      { type: 'separator' },
+      { label: 'Beenden', click: () => app.quit() },
+    ])
+    tray.setToolTip('AI Usage Hub')
+    tray.setContextMenu(contextMenu)
+    tray.on('click', () => mainWindow?.show())
+  } catch {
+    // tray optional if no icon
+  }
+}
+
+function setupAutoRefresh() {
+  if (refreshInterval) clearInterval(refreshInterval)
+  const minutes = (store.get('refreshMinutes', 15) as number) || 15
+  if (minutes > 0) {
+    refreshInterval = setInterval(() => {
+      mainWindow?.webContents.send('refresh-requested')
+    }, minutes * 60 * 1000)
+  }
 }
 
 app.whenReady().then(() => {
   createWindow()
-  try { createTray() } catch { /* tray optional */ }
+  createTray()
+  setupAutoRefresh()
 })
 
 app.on('window-all-closed', () => {
-  // keep running for tray
+  // keep for tray
 })
 
 // IPC
@@ -79,32 +92,36 @@ ipcMain.handle('save-theme', (_, theme) => {
   store.set('theme', theme)
   return true
 })
+ipcMain.handle('get-settings', () => ({
+  refreshMinutes: store.get('refreshMinutes', 15),
+}))
+ipcMain.handle('save-settings', (_, settings) => {
+  store.set('refreshMinutes', settings.refreshMinutes)
+  setupAutoRefresh()
+  return true
+})
 
 ipcMain.handle('fetch-usage', async (_, provider: string, key: string, extra?: any) => {
   try {
-    let result
-    if (provider === 'openai') result = await fetchOpenAI(key)
-    else if (provider === 'anthropic') result = await fetchAnthropic(key)
-    else if (provider === 'xai') result = await fetchXAI(key, extra?.teamId || '')
-    else throw new Error('Unbekannter Anbieter')
+    const p = providers[provider as keyof typeof providers]
+    if (!p) throw new Error('Unbekannter Anbieter')
 
-    // Save to history
+    const result = await p.fetch(key, extra?.teamId)
+
     const history: any[] = store.get('history', []) as any[]
     history.push({
       provider,
-      spent: result.spent,
+      spent: result.spent || 0,
       timestamp: new Date().toISOString(),
     })
-    // Keep last 90 days
-    store.set('history', history.slice(-500))
+    store.set('history', history.slice(-800))
 
-    // Alert if high
     const budgets = store.get('budgets', {}) as any
     const budget = budgets[provider]
     if (budget && result.spent && result.spent / budget > 0.8) {
       new Notification({
         title: 'AI Usage Hub',
-        body: `${provider}: ${Math.round((result.spent / budget) * 100)}% des Budgets verbraucht`,
+        body: `${p.name}: ${Math.round((result.spent / budget) * 100)}% des Budgets verbraucht`,
       }).show()
     }
 
