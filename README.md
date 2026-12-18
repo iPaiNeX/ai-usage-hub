@@ -24,21 +24,24 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 | Replicate | Account-Info | Key gültig |
 | Hugging Face | Key-Check | Whoami |
 | AI21 Labs | Key-Check | Key gültig |
-| **Ollama (lokal)** | **Echt** | Modelle + laufende Instanzen (localhost:11434) |
+| **Ollama (lokal)** | **Echt** | Modelle + laufende Instanzen |
 
 ## Features
 
 - Alle Anbieter in einem modernen Glassmorphism-Dashboard
 - Echte API-Abfragen wo möglich + Key-Validierung
-- **Ollama-Integration**: lokale Modelle erkennen und Status anzeigen
-- Historische Daten + interaktive Trend-Charts
-- **Kosten-Prognose**: täglicher Durchschnitt → Monatsende-Schätzung
-- Budgets mit Fortschrittsbalken + mehrstufige Alerts (50/80/95 %)
-- System-Tray + Auto-Refresh (konfigurierbar)
+- **Remote AI-Server-Tab**: Beliebige Ollama-Server (IP/Hostname + Port) hinterlegen und live sehen:
+  - Online/Offline-Status
+  - Anzahl installierter & laufender Modelle
+  - VRAM-Verbrauch der laufenden Modelle
+  - Liste der aktuell geladenen Modelle mit Größe
+- Kosten-Prognose pro Anbieter
+- Budgets mit Fortschrittsbalken + mehrstufige Alerts
+- Historische Daten + Trend-Charts
+- System-Tray + Auto-Refresh
 - Desktop-Benachrichtigungen
 - CSV-Export
-- Light/Dark/System Theme
-- Key-Tester (alle Keys auf einmal prüfen)
+- Light/Dark Theme
 - Lokal-first (electron-store)
 
 ## Installation
@@ -50,10 +53,4 @@ npm install
 npm run electron:dev
 ```
 
-## Nächste mögliche Erweiterungen
-
-- Multi-Key pro Anbieter
-- Weitere Tools (Midjourney, Runway, Luma, Suno…)
-- Always-on-top / Mini-Modus
-- Autostart
-- Excel-Export
+Im Reiter **Remote AI / Server** einfach Name + Host (z. B. `192.168.1.50`) + Port (Standard 11434) eintragen.
