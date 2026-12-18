@@ -2,19 +2,34 @@
 
 Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter.
 
+## Unterstützte Anbieter
+
+| Anbieter | Status | Hinweis |
+|----------|--------|---------|
+| OpenAI | Echt | Admin Key |
+| Anthropic / Claude | Echt | Admin Key |
+| xAI / Grok | Echt | Management Key + Team-ID |
+| Google Gemini | Platzhalter | Cloud Billing |
+| Mistral AI | Teilweise | Admin API (Enterprise) |
+| OpenRouter | Echt | Key-Info Endpoint |
+| Groq | Platzhalter | Dashboard |
+| Together AI | Platzhalter | Dashboard |
+| Cohere | Platzhalter | Dashboard |
+| Perplexity | Platzhalter | Dashboard |
+
 ## Features
 
-- **Anbieter**: OpenAI, Anthropic/Claude, xAI/Grok, Google Gemini
-- **Echte API-Abfragen** (Admin-/Management-Keys)
-- **Historische Daten** + Trend-Charts
-- **Budgets** + Fortschrittsbalken (rot bei ≥80 %)
-- **„Noch übrig“** als große Hauptzahl mit Glow
-- **Glassmorphism UI** + Light/Dark Theme
-- **System-Tray**
-- **Auto-Refresh** (einstellbar, Standard 15 Min)
-- **Desktop-Benachrichtigungen**
-- **CSV-Export**
-- Lokal-first, Keys bleiben auf deinem Gerät
+- Viele Anbieter in einem Dashboard
+- Echte API-Abfragen wo möglich
+- Historische Daten + Trend-Charts
+- Budgets + Fortschrittsbalken (rot bei ≥80 %)
+- „Noch übrig“ als große Hauptzahl mit Glow
+- Glassmorphism UI + Light/Dark Theme
+- System-Tray
+- Auto-Refresh (einstellbar)
+- Desktop-Benachrichtigungen
+- CSV-Export
+- Lokal-first
 
 ## Installation
 
@@ -32,11 +47,4 @@ npm run electron:build
 
 ## API Keys
 
-- **OpenAI**: Admin Key → platform.openai.com → Organization → Admin Keys
-- **Anthropic**: Admin Key (`sk-ant-admin…`) → console.anthropic.com → Settings → Admin Keys
-- **xAI**: Management Key + Team-ID → console.x.ai
-- **Gemini**: Aktuell Platzhalter (Cloud Billing API möglich)
-
-## Hinweise
-
-Bei Fehlern (falscher Key etc.) wird die Meldung direkt auf der Karte angezeigt.
+Siehe jeweilige Anbieter-Dashboards. Keys bleiben lokal.
