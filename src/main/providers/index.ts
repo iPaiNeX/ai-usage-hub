@@ -8,6 +8,10 @@ import { fetchGroq } from './groq'
 import { fetchTogether } from './together'
 import { fetchCohere } from './cohere'
 import { fetchPerplexity } from './perplexity'
+import { fetchDeepSeek } from './deepseek'
+import { fetchFireworks } from './fireworks'
+import { fetchElevenLabs } from './elevenlabs'
+import { fetchAzureOpenAI } from './azure'
 
 export const providers = {
   openai: { name: 'OpenAI', fetch: fetchOpenAI, needsExtra: false },
@@ -20,6 +24,10 @@ export const providers = {
   together: { name: 'Together AI', fetch: fetchTogether, needsExtra: false },
   cohere: { name: 'Cohere', fetch: fetchCohere, needsExtra: false },
   perplexity: { name: 'Perplexity', fetch: fetchPerplexity, needsExtra: false },
+  deepseek: { name: 'DeepSeek', fetch: fetchDeepSeek, needsExtra: false },
+  fireworks: { name: 'Fireworks AI', fetch: fetchFireworks, needsExtra: false },
+  elevenlabs: { name: 'ElevenLabs', fetch: fetchElevenLabs, needsExtra: false },
+  azure: { name: 'Azure OpenAI', fetch: fetchAzureOpenAI, needsExtra: false },
 }
 
 export type ProviderId = keyof typeof providers
