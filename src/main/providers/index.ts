@@ -16,26 +16,28 @@ import { fetchStability } from './stability'
 import { fetchReplicate } from './replicate'
 import { fetchHuggingFace } from './huggingface'
 import { fetchAI21 } from './ai21'
+import { fetchOllama } from './ollama'
 
 export const providers = {
-  openai: { name: 'OpenAI', fetch: fetchOpenAI, needsExtra: false },
-  anthropic: { name: 'Anthropic / Claude', fetch: fetchAnthropic, needsExtra: false },
-  xai: { name: 'xAI / Grok', fetch: fetchXAI, needsExtra: true },
-  gemini: { name: 'Google Gemini', fetch: fetchGemini, needsExtra: false },
-  mistral: { name: 'Mistral AI', fetch: fetchMistral, needsExtra: false },
-  openrouter: { name: 'OpenRouter', fetch: fetchOpenRouter, needsExtra: false },
-  groq: { name: 'Groq', fetch: fetchGroq, needsExtra: false },
-  together: { name: 'Together AI', fetch: fetchTogether, needsExtra: false },
-  cohere: { name: 'Cohere', fetch: fetchCohere, needsExtra: false },
-  perplexity: { name: 'Perplexity', fetch: fetchPerplexity, needsExtra: false },
-  deepseek: { name: 'DeepSeek', fetch: fetchDeepSeek, needsExtra: false },
-  fireworks: { name: 'Fireworks AI', fetch: fetchFireworks, needsExtra: false },
-  elevenlabs: { name: 'ElevenLabs', fetch: fetchElevenLabs, needsExtra: false },
-  azure: { name: 'Azure OpenAI', fetch: fetchAzureOpenAI, needsExtra: false },
-  stability: { name: 'Stability AI', fetch: fetchStability, needsExtra: false },
-  replicate: { name: 'Replicate', fetch: fetchReplicate, needsExtra: false },
-  huggingface: { name: 'Hugging Face', fetch: fetchHuggingFace, needsExtra: false },
-  ai21: { name: 'AI21 Labs', fetch: fetchAI21, needsExtra: false },
+  openai: { name: 'OpenAI', fetch: fetchOpenAI, needsExtra: false, needsKey: true },
+  anthropic: { name: 'Anthropic / Claude', fetch: fetchAnthropic, needsExtra: false, needsKey: true },
+  xai: { name: 'xAI / Grok', fetch: fetchXAI, needsExtra: true, needsKey: true },
+  gemini: { name: 'Google Gemini', fetch: fetchGemini, needsExtra: false, needsKey: true },
+  mistral: { name: 'Mistral AI', fetch: fetchMistral, needsExtra: false, needsKey: true },
+  openrouter: { name: 'OpenRouter', fetch: fetchOpenRouter, needsExtra: false, needsKey: true },
+  groq: { name: 'Groq', fetch: fetchGroq, needsExtra: false, needsKey: true },
+  together: { name: 'Together AI', fetch: fetchTogether, needsExtra: false, needsKey: true },
+  cohere: { name: 'Cohere', fetch: fetchCohere, needsExtra: false, needsKey: true },
+  perplexity: { name: 'Perplexity', fetch: fetchPerplexity, needsExtra: false, needsKey: true },
+  deepseek: { name: 'DeepSeek', fetch: fetchDeepSeek, needsExtra: false, needsKey: true },
+  fireworks: { name: 'Fireworks AI', fetch: fetchFireworks, needsExtra: false, needsKey: true },
+  elevenlabs: { name: 'ElevenLabs', fetch: fetchElevenLabs, needsExtra: false, needsKey: true },
+  azure: { name: 'Azure OpenAI', fetch: fetchAzureOpenAI, needsExtra: false, needsKey: true },
+  stability: { name: 'Stability AI', fetch: fetchStability, needsExtra: false, needsKey: true },
+  replicate: { name: 'Replicate', fetch: fetchReplicate, needsExtra: false, needsKey: true },
+  huggingface: { name: 'Hugging Face', fetch: fetchHuggingFace, needsExtra: false, needsKey: true },
+  ai21: { name: 'AI21 Labs', fetch: fetchAI21, needsExtra: false, needsKey: true },
+  ollama: { name: 'Ollama (lokal)', fetch: fetchOllama, needsExtra: false, needsKey: false },
 }
 
 export type ProviderId = keyof typeof providers
