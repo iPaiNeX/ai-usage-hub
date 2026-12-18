@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('api', {
   saveSettings: (s: any) => ipcRenderer.invoke('save-settings', s),
   fetchUsage: (provider: string, key: string, extra?: any) => ipcRenderer.invoke('fetch-usage', provider, key, extra),
   exportCSV: () => ipcRenderer.invoke('export-csv'),
+  getForecast: () => ipcRenderer.invoke('get-forecast'),
   onRefresh: (cb: () => void) => ipcRenderer.on('refresh-requested', cb),
 })
