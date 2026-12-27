@@ -173,6 +173,16 @@ app.whenReady().then(() => {
     try {
       const response = await callProviderChat(provider, model || 'gpt-4o-mini', system, prompt, key)
 
+      const sessions: any = store.get('agentSessions', {})
+      if (!sessions[agentId]) sessions[agentId] = {}
+      const sid = sessionId || 'default'
+      if (!sessions[agentId][sid]) sessions[agentId][sid] = { name: 'Standard', messages: [], created: new Date().toISOString() }
+      sessions[agentId][sid].messages.push(
+        { role: 'user', content: prompt, ts: new Date().toISOString() },
+        { role: 'assistant', content: response, ts: new Date().toISOString() }
+      )
+      store.set('agentSessions', sessions)
+
       const estTokens = (prompt.length + system.length + response.length) / 4
       const cost = ((modelPrices[model] || modelPrices.default) * estTokens) / 1000
       const costs: any = store.get('agentCosts', {})
