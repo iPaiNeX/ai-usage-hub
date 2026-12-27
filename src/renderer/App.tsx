@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, Send, Edit3, Search, Download, Upload, Users, Filter } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, Send, Edit3, Search, Download, Upload } from 'lucide-react'
 import { AgentForm } from './components/AgentForm'
 import { RemoteForm } from './components/RemoteForm'
+import { SettingsPanel } from './components/SettingsPanel'
 
 const allProviders = [
   { id: 'openai', name: 'OpenAI', color: '#10b981' },
@@ -500,10 +501,15 @@ export default function App() {
       )}
 
       {tab === 'security' && (
-        <div className="glass rounded-3xl p-6 max-w-lg">
-          <h2 className="text-xl font-semibold mb-4">Sicherheit</h2>
-          <p className="text-slate-500 mb-4">Master-Passwort und Auto-Lock können hier konfiguriert werden.</p>
-          <p className="text-sm">Aktuell: {locked ? 'Gesperrt' : 'Entsperrt'}</p>
+        <div className="glass rounded-3xl p-6 max-w-2xl">
+          <h2 className="text-xl font-semibold mb-6">Sicherheit & Einstellungen</h2>
+          <SettingsPanel
+            keys={keys}
+            budgets={budgets}
+            onSaveKeys={async (k) => { await window.api?.saveKeys(k); setKeys(k) }}
+            onSaveBudgets={async (b) => { await window.api?.saveBudgets(b); setBudgets(b) }}
+            onSetPassword={async (pw) => await window.api?.setMasterPassword(pw)}
+          />
         </div>
       )}
 
