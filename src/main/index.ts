@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Notification, Tray, Menu, nativeImage } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
 import Store from 'electron-store'
 import crypto from 'crypto'
@@ -6,7 +6,6 @@ import { providers } from './providers'
 
 const store = new Store()
 let mainWindow: BrowserWindow | null = null
-let tray: Tray | null = null
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -42,22 +41,93 @@ function hasPermission(teamId: string) {
 const modelPrices: Record<string, number> = {
   'gpt-4o': 0.005,
   'gpt-4o-mini': 0.00015,
-  'claude-3-5-sonnet': 0.003,
-  'claude-3-haiku': 0.00025,
+  'claude-3-5-sonnet-20241022': 0.003,
+  'claude-3-haiku-20240307': 0.00025,
   'gemini-1.5-pro': 0.00125,
   'default': 0.001,
+}
+
+async function callProviderChat(provider: string, model: string, system: string, prompt: string, key: string) {
+  if (!key) throw new Error('Kein API-Key für ' + provider)
+
+  if (provider === 'openai' || provider === 'groq' || provider === 'together' || provider === 'openrouter' || provider === 'fireworks') {
+    const base = provider === 'openai' ? 'https://api.openai.com/v1' :
+                 provider === 'groq' ? 'https://api.groq.com/openai/v1' :
+                 provider === 'together' ? 'https://api.together.xyz/v1' :
+                 provider === 'openrouter' ? 'https://openrouter.ai/api/v1' :
+                 'https://api.fireworks.ai/inference/v1'
+    const res = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+        max_tokens: 1024,
+      }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    return data.choices?.[0]?.message?.content || 'Keine Antwort'
+  }
+
+  if (provider === 'anthropic') {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1024,
+        system,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    return data.content?.[0]?.text || 'Keine Antwort'
+  }
+
+  if (provider === 'xai') {
+    const res = await fetch('https://api.x.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+      }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    return data.choices?.[0]?.message?.content || 'Keine Antwort'
+  }
+
+  if (provider === 'gemini') {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: system + '\n\n' + prompt }] }],
+      }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Keine Antwort'
+  }
+
+  throw new Error('Provider ' + provider + ' noch nicht für Chat unterstützt')
 }
 
 app.whenReady().then(() => {
   createWindow()
 
-  // Keys & Budgets
   ipcMain.handle('get-keys', () => store.get('apiKeys', {}))
   ipcMain.handle('save-keys', (_, keys) => { store.set('apiKeys', keys); return true })
   ipcMain.handle('get-budgets', () => store.get('budgets', {}))
   ipcMain.handle('save-budgets', (_, b) => { store.set('budgets', b); return true })
 
-  // Usage
   ipcMain.handle('fetch-usage', async (_, providerId: string, key: string) => {
     const p = providers[providerId as keyof typeof providers]
     if (!p) return { error: 'Unbekannter Anbieter' }
@@ -68,10 +138,8 @@ app.whenReady().then(() => {
     }
   })
 
-  // History
   ipcMain.handle('get-history', () => store.get('history', []))
 
-  // Agents
   ipcMain.handle('get-agents', () => store.get('agents', []))
   ipcMain.handle('save-agents', (_, a) => { store.set('agents', a); return true })
   ipcMain.handle('get-agent-sessions', () => store.get('agentSessions', {}))
@@ -92,6 +160,9 @@ app.whenReady().then(() => {
     const agent = agents.find(a => a.id === agentId)
     if (!agent) return { success: false, error: 'Agent nicht gefunden' }
 
+    const keys: any = store.get('apiKeys', {})
+    const key = keys[provider] || ''
+
     let system = agent.systemPrompt || ''
     if (variables) {
       Object.entries(variables).forEach(([k, v]) => {
@@ -99,21 +170,21 @@ app.whenReady().then(() => {
       })
     }
 
-    // Simple cost estimate
-    const estTokens = (prompt.length + system.length) / 4
-    const cost = ((modelPrices[model] || modelPrices.default) * estTokens) / 1000
-    const costs: any = store.get('agentCosts', {})
-    costs[agentId] = (costs[agentId] || 0) + cost
-    store.set('agentCosts', costs)
+    try {
+      const response = await callProviderChat(provider, model || 'gpt-4o-mini', system, prompt, key)
 
-    // Placeholder response (replace with real provider call)
-    return {
-      success: true,
-      response: `[${provider}/${model}] Antwort auf: ${prompt}\n\nSystem: ${system.slice(0, 200)}...\n\n(Geschätzte Kosten: $${cost.toFixed(6)})`,
+      const estTokens = (prompt.length + system.length + response.length) / 4
+      const cost = ((modelPrices[model] || modelPrices.default) * estTokens) / 1000
+      const costs: any = store.get('agentCosts', {})
+      costs[agentId] = (costs[agentId] || 0) + cost
+      store.set('agentCosts', costs)
+
+      return { success: true, response }
+    } catch (e: any) {
+      return { success: false, error: e.message }
     }
   })
 
-  // Agent tools (optional real search via env key)
   ipcMain.handle('agent-tool', async (_, { tool, query }: any) => {
     if (tool === 'search') {
       const tavilyKey = process.env.TAVILY_API_KEY || store.get('tavilyKey', '')
@@ -128,26 +199,32 @@ app.whenReady().then(() => {
           return { result: `### Suche: ${query}\n\n` + (data.results || []).map((r: any, i: number) => `${i + 1}. **${r.title}**\n${r.content}`).join('\n\n') }
         } catch {}
       }
-      return {
-        result: `### Suche: ${query}\n\n1. **Überblick**\n   Allgemeine Informationen zu "${query}".\n\n2. **Aktuelle Entwicklungen**\n   Neueste Trends (Stand: ${new Date().toLocaleDateString('de-DE')}).\n\n3. **Verwandte Themen**\n   - Ähnliche Begriffe\n\n> Für echte Suche TAVILY_API_KEY setzen oder in den Einstellungen hinterlegen.`,
-      }
+      return { result: `### Suche: ${query}\n\nPlatzhalter – setze TAVILY_API_KEY für echte Ergebnisse.` }
     }
     if (tool === 'summarize') {
-      return { result: `### Zusammenfassung\n\n${query?.slice(0, 500)}\n\n**Kernpunkte:**\n- Wichtigster Aspekt\n- Zweiter Punkt\n- Dritter Punkt` }
+      return { result: `### Zusammenfassung\n\n${query?.slice(0, 500)}\n\n**Kernpunkte:**\n- Wichtigster Aspekt\n- Zweiter Punkt` }
     }
     return { result: 'Tool nicht gefunden' }
   })
 
-  // Remote
   ipcMain.handle('get-remote-servers', () => store.get('remoteServers', []))
   ipcMain.handle('save-remote-servers', (_, s) => { store.set('remoteServers', s); return true })
   ipcMain.handle('get-remote-history', () => store.get('remoteHistory', {}))
+
   ipcMain.handle('fetch-remote-status', async (_, server: any) => {
-    // Placeholder – real implementation uses ssh2 / ollama API
-    return { online: false, note: 'Status-Abfrage vorbereitet' }
+    try {
+      if (server.type === 'ollama' && server.url) {
+        const res = await fetch(`${server.url}/api/tags`)
+        if (!res.ok) throw new Error('Ollama nicht erreichbar')
+        const data = await res.json()
+        return { online: true, models: data.models || [], note: 'Ollama online' }
+      }
+      return { online: false, note: 'SSH-Status vorbereitet (ssh2)' }
+    } catch (e: any) {
+      return { online: false, error: e.message }
+    }
   })
 
-  // Teams
   ipcMain.handle('get-teams', () => store.get('teams', []))
   ipcMain.handle('create-team', (_, name: string) => {
     const teams: any[] = store.get('teams', []) as any[]
@@ -206,7 +283,6 @@ app.whenReady().then(() => {
 
   ipcMain.handle('get-activity-logs', () => store.get('activityLogs', {}))
 
-  // Reports & Budgets
   ipcMain.handle('generate-report', async () => {
     const history: any[] = store.get('history', []) as any[]
     const agentCosts: any = store.get('agentCosts', {})
@@ -242,7 +318,6 @@ app.whenReady().then(() => {
     return alerts
   })
 
-  // Settings
   ipcMain.handle('get-theme', () => store.get('theme', 'system'))
   ipcMain.handle('save-theme', (_, t) => { store.set('theme', t); return true })
   ipcMain.handle('get-accent', () => store.get('accentColor', '#6366f1'))
@@ -250,7 +325,6 @@ app.whenReady().then(() => {
   ipcMain.handle('get-daily-report', () => store.get('dailyReportEnabled', false))
   ipcMain.handle('set-daily-report', (_, e) => { store.set('dailyReportEnabled', e); return true })
 
-  // Backup
   ipcMain.handle('export-settings', async () => {
     const data = {
       apiKeys: store.get('apiKeys', {}),
@@ -278,7 +352,6 @@ app.whenReady().then(() => {
     }
   })
 
-  // Security placeholders
   ipcMain.handle('get-security-settings', () => store.get('security', { hasMasterPassword: false }))
   ipcMain.handle('check-master-password', (_, pw: string) => {
     const hash = store.get('masterPasswordHash', '')
