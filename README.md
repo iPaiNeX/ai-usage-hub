@@ -4,21 +4,21 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 
 ## Features
 
-- **19 Anbieter** in einem modernen Glassmorphism-Dashboard
+- **19 Anbieter** in einem modernen Glassmorphism-Dashboard (einheitliches Design)
 - Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
 - **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
-- **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions, Variablen und Tools (strukturierte Suche, Zusammenfassung)
-- **Dashboard** mit Verbrauchscharts, Budget-Balken, Filter und Kosten nach Agent
+- **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions, Variablen und Tools (Suche, Zusammenfassung)
+- **Dashboard** mit Verbrauchscharts, Budget-Balken, Filter, Kosten nach Agent und Hover-Effekten
 - **Remote AI-Server** mit detaillierten Verlaufsdiagrammen (GPU/CPU/RAM)
-- **Team & Enterprise** mit strengeren Rollenprüfungen
+- **Team & Enterprise** mit Rollenprüfungen und Aktivitäts-Log
 - **Globale Suche** über Agenten
-- **Backup Export & Import** (JSON)
-- **Akzentfarbe** wählbar
+- **Backup Export & Import** (JSON) + **CSV-Report**
+- **Akzentfarbe** wählbar + Light/Dark Theme
 - **Reports**: Zusammenfassung + CSV-Export + optionale tägliche Notification
-- **Budget-Warnungen**: Button prüft, ob Anbieter über 90 % des Budgets sind
+- **Budget-Warnungen**
 - **Bessere Kosten-Schätzung** mit Modell-Preisen
 - **Sicherheit**: Master-Passwort, Auto-Lock, Always-on-top
-- Light/Dark Theme, lokal-first
+- Lokal-first, glassmorphism UI mit konsistenten rounded-2xl/3xl, backdrop-blur und Übergängen
 
 ## Installation
 
@@ -29,10 +29,13 @@ npm install
 npm run electron:dev
 ```
 
-## Neu
+## Design
 
-- Strukturiertere Agenten-Suche mit Übersicht, Entwicklungen und verwandten Themen
-- **Budgets-Button**: Zeigt Warnungen, wenn ein Anbieter über 90 % seines Budgets liegt
+Alle Tabs (Dashboard, Agenten, Remote, Team, Sicherheit) nutzen dasselbe Glassmorphism-Design mit:
+- `glass` Klassen (backdrop-blur + transparente Hintergründe)
+- Einheitliche Rundungen (`rounded-2xl` / `rounded-3xl`)
+- Hover-Effekte und sanfte Transitions
+- Light/Dark Theme + wählbare Akzentfarbe
 
 ## Empfohlene Absicherung
 
