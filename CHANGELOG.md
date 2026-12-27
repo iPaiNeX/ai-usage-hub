@@ -11,7 +11,12 @@
 - **AgentForm** und **RemoteForm** in die UI eingebunden
 - **Session-Historie** wird im Chat angezeigt
 - Chat-Historie wird in Sessions gespeichert
-- **Vollständige UI** mit allen Tabs (Dashboard, Agenten, Remote, Team, Sicherheit)
+- **Vollständige UI** mit allen Tabs und Funktionen:
+  - Dashboard mit Verbrauch und Budgets
+  - Agenten mit Variablen, Historie, CRUD
+  - Remote mit Status-Abfrage
+  - Team mit Mitgliedern
+  - Suche, Backup, CSV, Reports, Budget-Warnungen, Akzentfarbe
 - Version auf 1.3.0 angehoben
 
 ### Improved
@@ -21,4 +26,4 @@
 
 ### Fixed
 - Fragmentierte Dateien durch Teilstücke bereinigt
-- Fehlende Tabs in App.tsx wiederhergestellt
+- Fehlende Tabs und Buttons in der UI wiederhergestellt
