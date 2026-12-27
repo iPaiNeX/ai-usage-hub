@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Tag } from 'lucide-react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
+import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Server, Play, Square } from 'lucide-react'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 const allProviders = [
   { id: 'openai', name: 'OpenAI', color: '#10b981' },
@@ -48,6 +48,12 @@ export default function App() {
   const [agentCosts, setAgentCosts] = useState<any>({})
   const [filterTag, setFilterTag] = useState('')
 
+  // Remote
+  const [servers, setServers] = useState<any[]>([])
+  const [serverStatus, setServerStatus] = useState<Record<string, any>>({})
+  const [remoteHistory, setRemoteHistory] = useState<any>({})
+  const [newServer, setNewServer] = useState({ name: '', type: 'ollama', url: 'http://localhost:11434', host: '', user: '', password: '' })
+
   useEffect(() => {
     const init = async () => {
       const sec = await window.api?.getSecuritySettings()
@@ -69,6 +75,11 @@ export default function App() {
       setSessions(s)
       const c = await window.api?.getAgentCosts?.() || {}
       setAgentCosts(c)
+
+      const remote = await window.api?.getRemoteServers() || []
+      setServers(remote)
+      const rh = await window.api?.getRemoteHistory?.() || {}
+      setRemoteHistory(rh)
 
       if (!sec?.hasMasterPassword) refreshAll(k)
     }
@@ -113,6 +124,36 @@ export default function App() {
     const c = await window.api?.getAgentCosts?.() || {}
     setAgentCosts(c)
     setLoading(false)
+  }
+
+  const refreshRemote = async () => {
+    const status: any = {}
+    for (const srv of servers) {
+      status[srv.id || srv.host || srv.url] = await window.api?.fetchRemoteStatus(srv)
+    }
+    setServerStatus(status)
+    const rh = await window.api?.getRemoteHistory?.() || {}
+    setRemoteHistory(rh)
+  }
+
+  const addServer = async () => {
+    if (!newServer.name.trim()) return
+    const server = { ...newServer, id: Date.now().toString() }
+    const updated = [...servers, server]
+    setServers(updated)
+    await window.api?.saveRemoteServers(updated)
+    setNewServer({ name: '', type: 'ollama', url: 'http://localhost:11434', host: '', user: '', password: '' })
+  }
+
+  const removeServer = async (id: string) => {
+    const updated = servers.filter(s => s.id !== id)
+    setServers(updated)
+    await window.api?.saveRemoteServers(updated)
+  }
+
+  const quickAction = async (server: any, action: string, model?: string) => {
+    await window.api?.remoteQuickAction({ server, action, model })
+    setTimeout(refreshRemote, 800)
   }
 
   const chartData = useMemo(() => {
@@ -229,7 +270,7 @@ export default function App() {
       <div className="flex gap-2 mb-8 flex-wrap">
         <button onClick={() => setTab('dashboard')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'dashboard' ? 'bg-indigo-500 text-white' : 'glass'}`}>Dashboard</button>
         <button onClick={() => setTab('agents')} className={`px-5 py-2.5 rounded-2xl font-medium flex items-center gap-2 ${tab === 'agents' ? 'bg-indigo-500 text-white' : 'glass'}`}><Bot className="w-4 h-4" /> Agenten</button>
-        <button onClick={() => setTab('remote')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'remote' ? 'bg-indigo-500 text-white' : 'glass'}`}>Remote</button>
+        <button onClick={() => { setTab('remote'); refreshRemote() }} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'remote' ? 'bg-indigo-500 text-white' : 'glass'}`}>Remote</button>
         <button onClick={() => setTab('team')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'team' ? 'bg-indigo-500 text-white' : 'glass'}`}>Team</button>
         <button onClick={() => setTab('security')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'security' ? 'bg-indigo-500 text-white' : 'glass'}`}>Sicherheit</button>
       </div>
@@ -260,7 +301,6 @@ export default function App() {
                   <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
                   <YAxis stroke="#94a3b8" fontSize={12} />
                   <Tooltip contentStyle={{ background: '#1e293b', border: 'none', borderRadius: 12 }} />
-                  <Legend />
                   {allProviders.slice(0, 5).map(p => (
                     <Line key={p.id} type="monotone" dataKey={p.id} stroke={p.color} strokeWidth={2} dot={false} />
                   ))}
@@ -304,6 +344,93 @@ export default function App() {
                 </div>
               )
             })}
+          </div>
+        </div>
+      )}
+
+      {tab === 'remote' && (
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-semibold flex items-center gap-2"><Server className="w-6 h-6" /> Remote AI-Server</h2>
+            <button onClick={refreshRemote} className="px-4 py-2 glass rounded-2xl flex items-center gap-2"><RefreshCw className="w-4 h-4" /> Status aktualisieren</button>
+          </div>
+
+          <div className="glass rounded-3xl p-6 mb-6">
+            <h3 className="font-medium mb-3">Server hinzufügen</h3>
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+              <input value={newServer.name} onChange={e => setNewServer({ ...newServer, name: e.target.value })} placeholder="Name" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <select value={newServer.type} onChange={e => setNewServer({ ...newServer, type: e.target.value })} className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
+                <option value="ollama">Ollama</option>
+                <option value="ssh">SSH (nvidia-smi)</option>
+              </select>
+              {newServer.type === 'ollama' ? (
+                <input value={newServer.url} onChange={e => setNewServer({ ...newServer, url: e.target.value })} placeholder="URL" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              ) : (
+                <>
+                  <input value={newServer.host} onChange={e => setNewServer({ ...newServer, host: e.target.value })} placeholder="Host" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                  <input value={newServer.user} onChange={e => setNewServer({ ...newServer, user: e.target.value })} placeholder="User" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                  <input type="password" value={newServer.password} onChange={e => setNewServer({ ...newServer, password: e.target.value })} placeholder="Passwort" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                </>
+              )}
+              <button onClick={addServer} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Hinzufügen</button>
+            </div>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            {servers.map(srv => {
+              const id = srv.id || srv.host || srv.url
+              const status = serverStatus[id] || {}
+              const hist = remoteHistory[id] || []
+              return (
+                <div key={id} className="glass rounded-3xl p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="font-semibold">{srv.name}</h3>
+                    <div className="flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${status.online ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                      <button onClick={() => removeServer(srv.id)} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-500 mb-3">{srv.type} · {srv.url || srv.host}</p>
+
+                  {status.gpus?.length > 0 && (
+                    <div className="mb-3 space-y-1">
+                      {status.gpus.map((g: any, i: number) => (
+                        <div key={i} className="text-xs">
+                          <div className="flex justify-between"><span>GPU {g.index}: {g.name}</span><span>{g.utilization}%</span></div>
+                          <div className="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-0.5"><div className="h-full bg-indigo-500 rounded-full" style={{ width: `${g.utilization}%` }} /></div>
+                          <span className="text-slate-400">{g.memoryUsed}/{g.memoryTotal} MB</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {status.models?.length > 0 && (
+                    <div className="mb-3">
+                      <p className="text-xs font-medium mb-1">Laufende Modelle</p>
+                      {status.models.map((m: any, i: number) => (
+                        <div key={i} className="flex items-center justify-between text-xs py-1">
+                          <span>{m.name || m.model}</span>
+                          <button onClick={() => quickAction(srv, 'stop', m.name || m.model)} className="text-red-500 flex items-center gap-1"><Square className="w-3 h-3" /> Stop</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {hist.length > 2 && (
+                    <div className="h-20">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={hist.slice(-24)}>
+                          <Line type="monotone" dataKey="gpu" stroke="#6366f1" strokeWidth={2} dot={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+
+                  {!status.online && status.error && <p className="text-xs text-red-500 mt-2">{status.error}</p>}
+                </div>
+              )
+            })}
+            {servers.length === 0 && <p className="text-slate-500 col-span-full text-center py-10">Noch keine Remote-Server hinterlegt.</p>}
           </div>
         </div>
       )}
@@ -417,7 +544,7 @@ export default function App() {
         </div>
       )}
 
-      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten + Kosten + Charts · Lokal-first</footer>
+      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten + Remote + Charts · Lokal-first</footer>
     </div>
   )
 }
