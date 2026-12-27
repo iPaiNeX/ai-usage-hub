@@ -1,17 +1,17 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Shield, Network, Upload, Users, UserPlus, Crown, Eye, User, FolderOpen, Pin, Bot, MessageSquare, Send, Edit3, Copy, X } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Tag } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 const allProviders = [
-  { id: 'openai', name: 'OpenAI', color: '#10b981', bg: 'bg-green-500', glow: 'shadow-green-500/20' },
-  { id: 'anthropic', name: 'Anthropic / Claude', color: '#f97316', bg: 'bg-orange-500', glow: 'shadow-orange-500/20' },
-  { id: 'xai', name: 'xAI / Grok', color: '#3b82f6', bg: 'bg-blue-500', glow: 'shadow-blue-500/20' },
-  { id: 'gemini', name: 'Google Gemini', color: '#4285f4', bg: 'bg-blue-400', glow: 'shadow-blue-400/20' },
-  { id: 'mistral', name: 'Mistral AI', color: '#ff7000', bg: 'bg-orange-600', glow: 'shadow-orange-600/20' },
-  { id: 'openrouter', name: 'OpenRouter', color: '#8b5cf6', bg: 'bg-purple-500', glow: 'shadow-purple-500/20' },
-  { id: 'groq', name: 'Groq', color: '#f55036', bg: 'bg-red-500', glow: 'shadow-red-500/20' },
-  { id: 'together', name: 'Together AI', color: '#06b6d4', bg: 'bg-cyan-500', glow: 'shadow-cyan-500/20' },
-  { id: 'ollama', name: 'Ollama (lokal)', color: '#22c55e', bg: 'bg-green-600', glow: 'shadow-green-600/20' },
+  { id: 'openai', name: 'OpenAI', color: '#10b981' },
+  { id: 'anthropic', name: 'Anthropic / Claude', color: '#f97316' },
+  { id: 'xai', name: 'xAI / Grok', color: '#3b82f6' },
+  { id: 'gemini', name: 'Google Gemini', color: '#4285f4' },
+  { id: 'mistral', name: 'Mistral AI', color: '#ff7000' },
+  { id: 'openrouter', name: 'OpenRouter', color: '#8b5cf6' },
+  { id: 'groq', name: 'Groq', color: '#f55036' },
+  { id: 'together', name: 'Together AI', color: '#06b6d4' },
+  { id: 'ollama', name: 'Ollama (lokal)', color: '#22c55e' },
 ]
 
 const agentTemplates = [
@@ -22,11 +22,10 @@ const agentTemplates = [
 ]
 
 export default function App() {
-  const [tab, setTab] = useState<'dashboard' | 'remote' | 'security' | 'team' | 'projects' | 'agents'>('dashboard')
+  const [tab, setTab] = useState<'dashboard' | 'remote' | 'security' | 'team' | 'agents'>('dashboard')
   const [locked, setLocked] = useState(false)
   const [password, setPassword] = useState('')
   const [keys, setKeys] = useState<Record<string, string>>({})
-  const [orgKeys, setOrgKeys] = useState<Record<string, string>>({})
   const [budgets, setBudgets] = useState<Record<string, number>>({})
   const [usage, setUsage] = useState<any[]>([])
   const [history, setHistory] = useState<any[]>([])
@@ -35,21 +34,19 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [dark, setDark] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [refreshMinutes, setRefreshMinutes] = useState(15)
   const [security, setSecurity] = useState<any>({})
-  const [servers, setServers] = useState<any[]>([])
-  const [teams, setTeams] = useState<any[]>([])
-  const [projects, setProjects] = useState<any[]>([])
 
-  // Agents
   const [agents, setAgents] = useState<any[]>([])
   const [selectedAgent, setSelectedAgent] = useState<any>(null)
   const [editingAgent, setEditingAgent] = useState<any>(null)
-  const [newAgent, setNewAgent] = useState({ name: '', systemPrompt: '', provider: 'openai', model: 'gpt-4o-mini' })
+  const [newAgent, setNewAgent] = useState({ name: '', systemPrompt: '', provider: 'openai', model: 'gpt-4o-mini', tags: '' })
   const [agentPrompt, setAgentPrompt] = useState('')
   const [agentResponse, setAgentResponse] = useState('')
   const [agentLoading, setAgentLoading] = useState(false)
   const [sessions, setSessions] = useState<any>({})
+  const [currentSession, setCurrentSession] = useState('default')
+  const [agentCosts, setAgentCosts] = useState<any>({})
+  const [filterTag, setFilterTag] = useState('')
 
   useEffect(() => {
     const init = async () => {
@@ -59,8 +56,6 @@ export default function App() {
 
       const k = await window.api?.getKeys() || {}
       setKeys(k)
-      const ok = await window.api?.getOrgKeys() || {}
-      setOrgKeys(ok)
       const b = await window.api?.getBudgets() || {}
       setBudgets(b)
       const h = await window.api?.getHistory() || []
@@ -68,17 +63,12 @@ export default function App() {
       const theme = await window.api?.getTheme()
       setDark(theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches))
 
-      const remote = await window.api?.getRemoteServers() || []
-      setServers(remote)
-      const t = await window.api?.getTeams() || []
-      setTeams(t)
-      const p = await window.api?.getProjects() || []
-      setProjects(p)
-
       const a = await window.api?.getAgents() || []
       setAgents(a)
       const s = await window.api?.getAgentSessions() || {}
       setSessions(s)
+      const c = await window.api?.getAgentCosts?.() || {}
+      setAgentCosts(c)
 
       if (!sec?.hasMasterPassword) refreshAll(k)
     }
@@ -120,25 +110,39 @@ export default function App() {
     setHistory(h)
     const f = await window.api?.getForecast() || {}
     setForecasts(f)
+    const c = await window.api?.getAgentCosts?.() || {}
+    setAgentCosts(c)
     setLoading(false)
   }
 
+  const chartData = useMemo(() => {
+    const byDay: any = {}
+    history.forEach(h => {
+      const day = new Date(h.timestamp).toLocaleDateString('de-DE', { month: 'short', day: 'numeric' })
+      if (!byDay[day]) byDay[day] = { day }
+      byDay[day][h.provider] = (byDay[day][h.provider] || 0) + (h.spent || 0)
+    })
+    return Object.values(byDay).slice(-14)
+  }, [history])
+
   const saveAgent = async () => {
     if (!newAgent.name.trim()) return
-    const agent = { ...newAgent, id: Date.now().toString() }
+    const agent = { ...newAgent, id: Date.now().toString(), tags: newAgent.tags.split(',').map(t => t.trim()).filter(Boolean) }
     const updated = [...agents, agent]
     setAgents(updated)
     await window.api?.saveAgents(updated)
-    setNewAgent({ name: '', systemPrompt: '', provider: 'openai', model: 'gpt-4o-mini' })
+    setNewAgent({ name: '', systemPrompt: '', provider: 'openai', model: 'gpt-4o-mini', tags: '' })
     setSelectedAgent(agent)
   }
 
   const updateAgent = async () => {
     if (!editingAgent) return
-    const updated = agents.map(a => a.id === editingAgent.id ? editingAgent : a)
+    const tags = typeof editingAgent.tags === 'string' ? editingAgent.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : editingAgent.tags
+    const updatedAgent = { ...editingAgent, tags }
+    const updated = agents.map(a => a.id === updatedAgent.id ? updatedAgent : a)
     setAgents(updated)
     await window.api?.saveAgents(updated)
-    if (selectedAgent?.id === editingAgent.id) setSelectedAgent(editingAgent)
+    if (selectedAgent?.id === updatedAgent.id) setSelectedAgent(updatedAgent)
     setEditingAgent(null)
   }
 
@@ -149,9 +153,9 @@ export default function App() {
     await window.api?.saveAgents(updated)
   }
 
-  const clearSession = async (agentId: string) => {
+  const clearSession = async (agentId: string, sid: string) => {
     const updated = { ...sessions }
-    delete updated[agentId]
+    if (updated[agentId]) delete updated[agentId][sid]
     setSessions(updated)
     await window.api?.saveAgentSessions(updated)
   }
@@ -169,12 +173,15 @@ export default function App() {
       prompt: agentPrompt,
       provider: selectedAgent.provider,
       model: selectedAgent.model,
+      sessionId: currentSession,
     })
     setAgentLoading(false)
     if (res?.success) {
       setAgentResponse(res.response)
       const updatedSessions = await window.api?.getAgentSessions() || {}
       setSessions(updatedSessions)
+      const c = await window.api?.getAgentCosts?.() || {}
+      setAgentCosts(c)
     } else {
       setAgentResponse('Fehler: ' + (res?.error || 'Unbekannt'))
     }
@@ -190,6 +197,7 @@ export default function App() {
   }
 
   const totalSpent = useMemo(() => usage.reduce((s, u) => s + (u.spent || 0), 0), [usage])
+  const filteredAgents = agents.filter(a => !filterTag || (a.tags || []).some((t: string) => t.toLowerCase().includes(filterTag.toLowerCase())))
 
   if (locked) {
     return (
@@ -229,29 +237,73 @@ export default function App() {
       {tab === 'dashboard' && (
         <div>
           <div className="grid gap-4 md:grid-cols-3 mb-8">
-            <div className="glass rounded-2xl p-6 text-center"><p className="text-sm text-slate-500 mb-1">Gesamt verbraucht</p><p className="text-3xl font-bold text-indigo-500">${totalSpent.toFixed(2)}</p></div>
+            <div className="glass rounded-2xl p-6 text-center">
+              <p className="text-sm text-slate-500 mb-1">Gesamt verbraucht</p>
+              <p className="text-3xl font-bold text-indigo-500">${totalSpent.toFixed(2)}</p>
+            </div>
+            <div className="glass rounded-2xl p-6 text-center">
+              <p className="text-sm text-slate-500 mb-1">Agenten-Kosten</p>
+              <p className="text-3xl font-bold text-emerald-500">${Object.values(agentCosts).reduce((a: any, b: any) => a + b, 0).toFixed(4)}</p>
+            </div>
+            <div className="glass rounded-2xl p-6 text-center">
+              <p className="text-sm text-slate-500 mb-1">Aktive Anbieter</p>
+              <p className="text-3xl font-bold text-purple-500">{usage.filter(u => u.spent > 0).length}</p>
+            </div>
           </div>
+
+          {chartData.length > 0 && (
+            <div className="glass rounded-3xl p-6 mb-8">
+              <h2 className="text-lg font-semibold mb-4">Verbrauch der letzten Tage</h2>
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
+                  <YAxis stroke="#94a3b8" fontSize={12} />
+                  <Tooltip contentStyle={{ background: '#1e293b', border: 'none', borderRadius: 12 }} />
+                  <Legend />
+                  {allProviders.slice(0, 5).map(p => (
+                    <Line key={p.id} type="monotone" dataKey={p.id} stroke={p.color} strokeWidth={2} dot={false} />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
           {showSettings && (
             <div className="mb-8 p-6 glass rounded-3xl">
-              <h2 className="text-xl font-semibold mb-4">Einstellungen</h2>
+              <h2 className="text-xl font-semibold mb-4">Einstellungen & Budgets</h2>
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {allProviders.map(p => (
                   <div key={p.id} className="space-y-2">
                     <h3 className="font-medium text-sm">{p.name}</h3>
                     <input type="password" value={keys[p.id] || ''} onChange={e => { const n = { ...keys, [p.id]: e.target.value }; setKeys(n); window.api?.saveKeys(n) }} placeholder="API Key" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 rounded-xl" />
+                    <input type="number" value={budgets[p.id] || ''} onChange={e => { const n = { ...budgets, [p.id]: parseFloat(e.target.value) || 0 }; setBudgets(n); window.api?.saveBudgets(n) }} placeholder="Monatsbudget ($)" className="w-full px-3 py-2 text-sm bg-white/50 dark:bg-slate-800/50 rounded-xl" />
                   </div>
                 ))}
               </div>
             </div>
           )}
+
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {usage.map(u => (
-              <div key={u.id} className="glass rounded-3xl p-5">
-                <h3 className="font-semibold text-sm mb-2">{u.name}</h3>
-                <p className="text-2xl font-bold">${u.spent?.toFixed(2) || '0.00'}</p>
-                {errors[u.id] && <p className="text-xs text-red-500 mt-1">{errors[u.id]}</p>}
-              </div>
-            ))}
+            {usage.map(u => {
+              const budget = budgets[u.id] || 0
+              const pct = budget > 0 ? Math.min((u.spent / budget) * 100, 100) : 0
+              return (
+                <div key={u.id} className="glass rounded-3xl p-5">
+                  <h3 className="font-semibold text-sm mb-2">{u.name}</h3>
+                  <p className="text-2xl font-bold">${u.spent?.toFixed(2) || '0.00'}</p>
+                  {budget > 0 && (
+                    <div className="mt-3">
+                      <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div className={`h-full ${pct > 90 ? 'bg-red-500' : pct > 70 ? 'bg-orange-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1">{pct.toFixed(0)}% von ${budget}</p>
+                    </div>
+                  )}
+                  {errors[u.id] && <p className="text-xs text-red-500 mt-1">{errors[u.id]}</p>}
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
@@ -259,12 +311,15 @@ export default function App() {
       {tab === 'agents' && (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="glass rounded-3xl p-6 lg:col-span-1">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Bot className="w-5 h-5" /> Agenten verwalten</h2>
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Bot className="w-5 h-5" /> Agenten</h2>
+
+            <input value={filterTag} onChange={e => setFilterTag(e.target.value)} placeholder="Nach Tag filtern..." className="w-full px-4 py-2 mb-4 bg-white/50 dark:bg-slate-800/50 rounded-2xl text-sm" />
 
             {!editingAgent ? (
               <div className="space-y-3 mb-6">
                 <input value={newAgent.name} onChange={e => setNewAgent({ ...newAgent, name: e.target.value })} placeholder="Name" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <textarea value={newAgent.systemPrompt} onChange={e => setNewAgent({ ...newAgent, systemPrompt: e.target.value })} placeholder="System-Prompt" rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <textarea value={newAgent.systemPrompt} onChange={e => setNewAgent({ ...newAgent, systemPrompt: e.target.value })} placeholder="System-Prompt ({{variable}} möglich)" rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <input value={newAgent.tags} onChange={e => setNewAgent({ ...newAgent, tags: e.target.value })} placeholder="Tags (kommagetrennt)" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
                 <select value={newAgent.provider} onChange={e => setNewAgent({ ...newAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
                   {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
@@ -274,11 +329,12 @@ export default function App() {
             ) : (
               <div className="space-y-3 mb-6 p-4 bg-indigo-500/10 rounded-2xl">
                 <div className="flex justify-between items-center">
-                  <h3 className="font-medium">Agent bearbeiten</h3>
+                  <h3 className="font-medium">Bearbeiten</h3>
                   <button onClick={() => setEditingAgent(null)} className="text-slate-500"><X className="w-4 h-4" /></button>
                 </div>
                 <input value={editingAgent.name} onChange={e => setEditingAgent({ ...editingAgent, name: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
                 <textarea value={editingAgent.systemPrompt} onChange={e => setEditingAgent({ ...editingAgent, systemPrompt: e.target.value })} rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <input value={Array.isArray(editingAgent.tags) ? editingAgent.tags.join(', ') : editingAgent.tags || ''} onChange={e => setEditingAgent({ ...editingAgent, tags: e.target.value })} placeholder="Tags" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
                 <select value={editingAgent.provider} onChange={e => setEditingAgent({ ...editingAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
                   {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
@@ -296,12 +352,17 @@ export default function App() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              {agents.map(a => (
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {filteredAgents.map(a => (
                 <div key={a.id} className={`p-3 rounded-2xl flex justify-between items-center ${selectedAgent?.id === a.id ? 'bg-indigo-500/20' : 'bg-white/20 dark:bg-slate-800/30'}`}>
-                  <div onClick={() => setSelectedAgent(a)} className="flex-1 cursor-pointer">
+                  <div onClick={() => { setSelectedAgent(a); setCurrentSession('default') }} className="flex-1 cursor-pointer">
                     <p className="font-medium text-sm">{a.name}</p>
-                    <p className="text-xs text-slate-500">{a.provider} · {a.model}</p>
+                    <p className="text-xs text-slate-500">{a.provider} · ${(agentCosts[a.id] || 0).toFixed(4)}</p>
+                    {(a.tags || []).length > 0 && (
+                      <div className="flex gap-1 mt-1">
+                        {a.tags.slice(0, 3).map((t: string) => <span key={t} className="text-[10px] px-1.5 py-0.5 bg-indigo-500/20 rounded">{t}</span>)}
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-1">
                     <button onClick={() => setEditingAgent(a)} className="p-1.5 text-indigo-500 hover:bg-indigo-500/10 rounded"><Edit3 className="w-4 h-4" /></button>
@@ -310,7 +371,7 @@ export default function App() {
                   </div>
                 </div>
               ))}
-              {agents.length === 0 && <p className="text-sm text-slate-500 text-center py-4">Noch keine Agenten.</p>}
+              {filteredAgents.length === 0 && <p className="text-sm text-slate-500 text-center py-4">Keine Agenten.</p>}
             </div>
           </div>
 
@@ -319,18 +380,24 @@ export default function App() {
               <>
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquare className="w-5 h-5" /> {selectedAgent.name}</h2>
-                  <button onClick={() => clearSession(selectedAgent.id)} className="text-xs text-red-500 hover:underline">Verlauf löschen</button>
+                  <div className="flex items-center gap-2">
+                    <select value={currentSession} onChange={e => setCurrentSession(e.target.value)} className="text-xs px-2 py-1 glass rounded-lg">
+                      {Object.keys(sessions[selectedAgent.id] || { default: [] }).map(s => <option key={s} value={s}>{s === 'default' ? 'Standard' : s}</option>)}
+                    </select>
+                    <button onClick={() => clearSession(selectedAgent.id, currentSession)} className="text-xs text-red-500 hover:underline">Verlauf löschen</button>
+                  </div>
                 </div>
                 <div className="mb-4 p-3 bg-white/30 dark:bg-slate-800/40 rounded-2xl text-sm max-h-64 overflow-y-auto">
-                  {(sessions[selectedAgent.id] || []).slice(-10).map((m: any, i: number) => (
+                  {(sessions[selectedAgent.id]?.[currentSession] || []).slice(-12).map((m: any, i: number) => (
                     <div key={i} className={`mb-2 ${m.role === 'user' ? 'text-right' : ''}`}>
                       <span className={`inline-block px-3 py-1.5 rounded-2xl max-w-[80%] ${m.role === 'user' ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}>{m.content.slice(0, 300)}{m.content.length > 300 ? '...' : ''}</span>
+                      {m.cost > 0 && <span className="text-[10px] text-slate-400 ml-1">${m.cost.toFixed(4)}</span>}
                     </div>
                   ))}
-                  {!(sessions[selectedAgent.id]?.length) && <p className="text-slate-500 text-center py-4 text-xs">Noch keine Nachrichten.</p>}
+                  {!(sessions[selectedAgent.id]?.[currentSession]?.length) && <p className="text-slate-500 text-center py-4 text-xs">Noch keine Nachrichten.</p>}
                 </div>
                 <div className="flex gap-2">
-                  <input value={agentPrompt} onChange={e => setAgentPrompt(e.target.value)} onKeyDown={e => e.key === 'Enter' && runAgent()} placeholder="Nachricht an den Agenten..." className="flex-1 px-4 py-3 bg-white/50 dark:bg-slate-800/50 rounded-2xl outline-none" />
+                  <input value={agentPrompt} onChange={e => setAgentPrompt(e.target.value)} onKeyDown={e => e.key === 'Enter' && runAgent()} placeholder="Nachricht..." className="flex-1 px-4 py-3 bg-white/50 dark:bg-slate-800/50 rounded-2xl outline-none" />
                   <button onClick={runAgent} disabled={agentLoading} className="px-5 py-3 bg-indigo-500 text-white rounded-2xl flex items-center gap-2 disabled:opacity-50"><Send className="w-4 h-4" /> Senden</button>
                 </div>
                 {agentLoading && <p className="text-sm text-slate-500 mt-2">Agent denkt nach...</p>}
@@ -350,7 +417,7 @@ export default function App() {
         </div>
       )}
 
-      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten-Verwaltung · Multi-Provider · Lokal-first</footer>
+      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten + Kosten + Charts · Lokal-first</footer>
     </div>
   )
 }
