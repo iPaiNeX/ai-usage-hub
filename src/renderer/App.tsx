@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Shield, Network, Upload, Users, UserPlus, Crown, Eye, User, FolderOpen, Pin, Bot, MessageSquare, Send } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Download, AlertCircle, Zap, TrendingUp, Server, Plus, Trash2, Cpu, HardDrive, Terminal, Lock, Shield, Network, Upload, Users, UserPlus, Crown, Eye, User, FolderOpen, Pin, Bot, MessageSquare, Send, Edit3, Copy, X } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 const allProviders = [
@@ -44,6 +44,7 @@ export default function App() {
   // Agents
   const [agents, setAgents] = useState<any[]>([])
   const [selectedAgent, setSelectedAgent] = useState<any>(null)
+  const [editingAgent, setEditingAgent] = useState<any>(null)
   const [newAgent, setNewAgent] = useState({ name: '', systemPrompt: '', provider: 'openai', model: 'gpt-4o-mini' })
   const [agentPrompt, setAgentPrompt] = useState('')
   const [agentResponse, setAgentResponse] = useState('')
@@ -132,6 +133,29 @@ export default function App() {
     setSelectedAgent(agent)
   }
 
+  const updateAgent = async () => {
+    if (!editingAgent) return
+    const updated = agents.map(a => a.id === editingAgent.id ? editingAgent : a)
+    setAgents(updated)
+    await window.api?.saveAgents(updated)
+    if (selectedAgent?.id === editingAgent.id) setSelectedAgent(editingAgent)
+    setEditingAgent(null)
+  }
+
+  const duplicateAgent = async (agent: any) => {
+    const copy = { ...agent, id: Date.now().toString(), name: agent.name + ' (Kopie)' }
+    const updated = [...agents, copy]
+    setAgents(updated)
+    await window.api?.saveAgents(updated)
+  }
+
+  const clearSession = async (agentId: string) => {
+    const updated = { ...sessions }
+    delete updated[agentId]
+    setSessions(updated)
+    await window.api?.saveAgentSessions(updated)
+  }
+
   const useTemplate = (tpl: any) => {
     setNewAgent({ ...newAgent, name: tpl.name, systemPrompt: tpl.systemPrompt })
   }
@@ -162,6 +186,7 @@ export default function App() {
     setAgents(updated)
     await window.api?.saveAgents(updated)
     if (selectedAgent?.id === id) setSelectedAgent(null)
+    if (editingAgent?.id === id) setEditingAgent(null)
   }
 
   const totalSpent = useMemo(() => usage.reduce((s, u) => s + (u.spent || 0), 0), [usage])
@@ -234,16 +259,34 @@ export default function App() {
       {tab === 'agents' && (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="glass rounded-3xl p-6 lg:col-span-1">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Bot className="w-5 h-5" /> Agenten</h2>
-            <div className="space-y-3 mb-6">
-              <input value={newAgent.name} onChange={e => setNewAgent({ ...newAgent, name: e.target.value })} placeholder="Name" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-              <textarea value={newAgent.systemPrompt} onChange={e => setNewAgent({ ...newAgent, systemPrompt: e.target.value })} placeholder="System-Prompt" rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-              <select value={newAgent.provider} onChange={e => setNewAgent({ ...newAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
-                {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-              <input value={newAgent.model} onChange={e => setNewAgent({ ...newAgent, model: e.target.value })} placeholder="Modell (z.B. gpt-4o-mini)" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-              <button onClick={saveAgent} className="w-full py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Agent erstellen</button>
-            </div>
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Bot className="w-5 h-5" /> Agenten verwalten</h2>
+
+            {!editingAgent ? (
+              <div className="space-y-3 mb-6">
+                <input value={newAgent.name} onChange={e => setNewAgent({ ...newAgent, name: e.target.value })} placeholder="Name" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <textarea value={newAgent.systemPrompt} onChange={e => setNewAgent({ ...newAgent, systemPrompt: e.target.value })} placeholder="System-Prompt" rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <select value={newAgent.provider} onChange={e => setNewAgent({ ...newAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
+                  {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <input value={newAgent.model} onChange={e => setNewAgent({ ...newAgent, model: e.target.value })} placeholder="Modell" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <button onClick={saveAgent} className="w-full py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Agent erstellen</button>
+              </div>
+            ) : (
+              <div className="space-y-3 mb-6 p-4 bg-indigo-500/10 rounded-2xl">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-medium">Agent bearbeiten</h3>
+                  <button onClick={() => setEditingAgent(null)} className="text-slate-500"><X className="w-4 h-4" /></button>
+                </div>
+                <input value={editingAgent.name} onChange={e => setEditingAgent({ ...editingAgent, name: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <textarea value={editingAgent.systemPrompt} onChange={e => setEditingAgent({ ...editingAgent, systemPrompt: e.target.value })} rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <select value={editingAgent.provider} onChange={e => setEditingAgent({ ...editingAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
+                  {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <input value={editingAgent.model} onChange={e => setEditingAgent({ ...editingAgent, model: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+                <button onClick={updateAgent} className="w-full py-2.5 bg-emerald-500 text-white rounded-2xl">Speichern</button>
+              </div>
+            )}
+
             <div className="mb-4">
               <p className="text-sm font-medium mb-2">Vorlagen</p>
               <div className="flex flex-wrap gap-2">
@@ -252,14 +295,19 @@ export default function App() {
                 ))}
               </div>
             </div>
+
             <div className="space-y-2">
               {agents.map(a => (
-                <div key={a.id} onClick={() => setSelectedAgent(a)} className={`p-3 rounded-2xl cursor-pointer flex justify-between ${selectedAgent?.id === a.id ? 'bg-indigo-500/20' : 'bg-white/20 dark:bg-slate-800/30'}`}>
-                  <div>
+                <div key={a.id} className={`p-3 rounded-2xl flex justify-between items-center ${selectedAgent?.id === a.id ? 'bg-indigo-500/20' : 'bg-white/20 dark:bg-slate-800/30'}`}>
+                  <div onClick={() => setSelectedAgent(a)} className="flex-1 cursor-pointer">
                     <p className="font-medium text-sm">{a.name}</p>
                     <p className="text-xs text-slate-500">{a.provider} · {a.model}</p>
                   </div>
-                  <button onClick={(e) => { e.stopPropagation(); deleteAgent(a.id) }} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
+                  <div className="flex gap-1">
+                    <button onClick={() => setEditingAgent(a)} className="p-1.5 text-indigo-500 hover:bg-indigo-500/10 rounded"><Edit3 className="w-4 h-4" /></button>
+                    <button onClick={() => duplicateAgent(a)} className="p-1.5 text-slate-500 hover:bg-slate-500/10 rounded"><Copy className="w-4 h-4" /></button>
+                    <button onClick={() => deleteAgent(a.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded"><Trash2 className="w-4 h-4" /></button>
+                  </div>
                 </div>
               ))}
               {agents.length === 0 && <p className="text-sm text-slate-500 text-center py-4">Noch keine Agenten.</p>}
@@ -269,13 +317,17 @@ export default function App() {
           <div className="glass rounded-3xl p-6 lg:col-span-2">
             {selectedAgent ? (
               <>
-                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><MessageSquare className="w-5 h-5" /> {selectedAgent.name}</h2>
-                <div className="mb-4 p-3 bg-white/30 dark:bg-slate-800/40 rounded-2xl text-sm max-h-48 overflow-y-auto">
-                  {(sessions[selectedAgent.id] || []).slice(-6).map((m: any, i: number) => (
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquare className="w-5 h-5" /> {selectedAgent.name}</h2>
+                  <button onClick={() => clearSession(selectedAgent.id)} className="text-xs text-red-500 hover:underline">Verlauf löschen</button>
+                </div>
+                <div className="mb-4 p-3 bg-white/30 dark:bg-slate-800/40 rounded-2xl text-sm max-h-64 overflow-y-auto">
+                  {(sessions[selectedAgent.id] || []).slice(-10).map((m: any, i: number) => (
                     <div key={i} className={`mb-2 ${m.role === 'user' ? 'text-right' : ''}`}>
-                      <span className={`inline-block px-3 py-1.5 rounded-2xl ${m.role === 'user' ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}>{m.content.slice(0, 200)}{m.content.length > 200 ? '...' : ''}</span>
+                      <span className={`inline-block px-3 py-1.5 rounded-2xl max-w-[80%] ${m.role === 'user' ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}>{m.content.slice(0, 300)}{m.content.length > 300 ? '...' : ''}</span>
                     </div>
                   ))}
+                  {!(sessions[selectedAgent.id]?.length) && <p className="text-slate-500 text-center py-4 text-xs">Noch keine Nachrichten.</p>}
                 </div>
                 <div className="flex gap-2">
                   <input value={agentPrompt} onChange={e => setAgentPrompt(e.target.value)} onKeyDown={e => e.key === 'Enter' && runAgent()} placeholder="Nachricht an den Agenten..." className="flex-1 px-4 py-3 bg-white/50 dark:bg-slate-800/50 rounded-2xl outline-none" />
@@ -298,7 +350,7 @@ export default function App() {
         </div>
       )}
 
-      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten · Multi-Provider · Lokal-first</footer>
+      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten-Verwaltung · Multi-Provider · Lokal-first</footer>
     </div>
   )
 }
