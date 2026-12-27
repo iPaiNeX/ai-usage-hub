@@ -1,13 +1,13 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten, KI-Agenten und optionaler Synchronisation.
+**Version 1.3.0** – Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten, KI-Agenten und optionaler Synchronisation.
 
 ## Features
 
 - **19 Anbieter** in einem modernen Glassmorphism-Dashboard (einheitliches Design)
 - Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
 - **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
-- **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions, Variablen und Tools (Suche, Zusammenfassung)
+- **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions, Variablen und Tools (optionale echte Tavily-Suche)
 - **Dashboard** mit Verbrauchscharts, Budget-Balken, Filter, Kosten nach Agent und Hover-Effekten
 - **Remote AI-Server** mit detaillierten Verlaufsdiagrammen (GPU/CPU/RAM)
 - **Team & Enterprise** mit Rollenprüfungen und Aktivitäts-Log
@@ -29,15 +29,12 @@ npm install
 npm run electron:dev
 ```
 
-## Design
+## Changelog
 
-Alle Tabs (Dashboard, Agenten, Remote, Team, Sicherheit) nutzen dasselbe Glassmorphism-Design mit:
-- `glass` Klassen (backdrop-blur + transparente Hintergründe)
-- Einheitliche Rundungen (`rounded-2xl` / `rounded-3xl`)
-- Hover-Effekte und sanfte Transitions
-- Light/Dark Theme + wählbare Akzentfarbe
+Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Empfohlene Absicherung
 
 - Tailscale oder Cloudflare Tunnel für Remote-Server
 - Master-Passwort in der App
+- Optional: `TAVILY_API_KEY` für echte Agenten-Suche
