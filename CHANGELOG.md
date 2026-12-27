@@ -8,8 +8,9 @@
 - **Echte Chat-Completions** für OpenAI, Anthropic, xAI, Gemini, Groq, Together, OpenRouter, Fireworks
 - Basis-Remote-Status für Ollama (SSH vorbereitet)
 - **Vollständiges Preload** mit allen API-Methoden
-- **AgentForm** und **RemoteForm** Komponenten für CRUD
-- **Chat-Historie** wird in Sessions gespeichert
+- **AgentForm** und **RemoteForm** in die UI eingebunden
+- **Session-Historie** wird im Chat angezeigt
+- Chat-Historie wird in Sessions gespeichert
 - Version auf 1.3.0 angehoben
 
 ### Improved
