@@ -183,7 +183,7 @@ ipcMain.handle('get-forecast', () => {
   return forecast
 })
 
-// ===== AI AGENTS (erweitert) =====
+// ===== AI AGENTS =====
 ipcMain.handle('get-agents', () => store.get('agents', []))
 ipcMain.handle('save-agents', (_, agents) => { store.set('agents', agents); return true })
 ipcMain.handle('get-agent-sessions', () => store.get('agentSessions', {}))
@@ -274,9 +274,101 @@ ipcMain.handle('get-agent-costs', () => store.get('agentCosts', {}))
 ipcMain.handle('get-projects', () => store.get('projects', []))
 ipcMain.handle('save-projects', (_, projects) => { store.set('projects', projects); return true })
 
-// Remote, Teams, Sync, Export
+// ===== REMOTE SERVERS (erweitert) =====
 ipcMain.handle('get-remote-servers', () => store.get('remoteServers', []))
 ipcMain.handle('save-remote-servers', (_, servers) => { store.set('remoteServers', servers); return true })
+
+ipcMain.handle('fetch-remote-status', async (_, server: any) => {
+  const history: any = store.get('remoteHistory', {})
+  const serverId = server.id || server.host
+
+  try {
+    if (server.type === 'ollama') {
+      const res = await fetch(`${server.url || 'http://localhost:11434'}/api/ps`)
+      const data = await res.json()
+      const models = data.models || []
+      const status = { online: true, models, type: 'ollama', timestamp: new Date().toISOString() }
+
+      if (!history[serverId]) history[serverId] = []
+      history[serverId].push({ ...status, gpu: 0, cpu: 0 })
+      history[serverId] = history[serverId].slice(-48)
+      store.set('remoteHistory', history)
+
+      return status
+    }
+
+    if (server.type === 'ssh' && server.host && server.user) {
+      return await new Promise((resolve) => {
+        const conn = new Client()
+        conn.on('ready', () => {
+          conn.exec('nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null; echo "---"; top -bn1 | head -5; echo "---"; free -m | grep Mem; echo "---"; ps aux | grep -E "ollama|python|llama" | grep -v grep | head -10', (err, stream) => {
+            if (err) { resolve({ online: false, error: err.message }); return }
+            let output = ''
+            stream.on('data', (d: Buffer) => output += d.toString())
+            stream.on('close', () => {
+              conn.end()
+              const parts = output.split('---')
+              const gpus = parts[0]?.trim().split('\n').filter(Boolean).map(line => {
+                const [idx, name, util, memUsed, memTotal] = line.split(',').map(s => s.trim())
+                return { index: idx, name, utilization: parseInt(util) || 0, memoryUsed: parseInt(memUsed) || 0, memoryTotal: parseInt(memTotal) || 0 }
+              }) || []
+              const status = {
+                online: true,
+                gpus,
+                raw: output.slice(0, 800),
+                type: 'ssh',
+                timestamp: new Date().toISOString()
+              }
+
+              if (!history[serverId]) history[serverId] = []
+              const avgGpu = gpus.length ? gpus.reduce((s, g) => s + g.utilization, 0) / gpus.length : 0
+              history[serverId].push({ timestamp: status.timestamp, gpu: avgGpu, cpu: 0 })
+              history[serverId] = history[serverId].slice(-48)
+              store.set('remoteHistory', history)
+
+              resolve(status)
+            })
+          })
+        }).on('error', (e) => resolve({ online: false, error: e.message })).connect({
+          host: server.host,
+          port: server.port || 22,
+          username: server.user,
+          password: server.password,
+          privateKey: server.privateKey ? fs.readFileSync(server.privateKey) : undefined,
+          readyTimeout: 8000
+        })
+      })
+    }
+
+    return { online: false, error: 'Unbekannter Server-Typ' }
+  } catch (err: any) {
+    return { online: false, error: err.message }
+  }
+})
+
+ipcMain.handle('get-remote-history', () => store.get('remoteHistory', {}))
+
+ipcMain.handle('remote-quick-action', async (_, { server, action, model }: any) => {
+  if (server.type !== 'ollama' || !server.url) return { success: false, error: 'Nur für Ollama' }
+  try {
+    if (action === 'stop') {
+      await fetch(`${server.url}/api/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, keep_alive: 0 })
+      })
+      return { success: true }
+    }
+    if (action === 'restart') {
+      return { success: true, message: 'Ollama-Neustart muss manuell auf dem Server erfolgen' }
+    }
+    return { success: false, error: 'Unbekannte Aktion' }
+  } catch (err: any) {
+    return { success: false, error: err.message }
+  }
+})
+
+// Teams, Sync, Export
 ipcMain.handle('get-teams', () => store.get('teams', []))
 ipcMain.handle('create-team', (_, name: string) => {
   const teams: any[] = store.get('teams', []) as any[]
