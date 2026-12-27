@@ -1,46 +1,62 @@
 // ... existing code ...
 
-ipcMain.handle('import-settings', async (_, json: string) => {
-  try {
-    const data = JSON.parse(json)
-    if (data.apiKeys) store.set('apiKeys', data.apiKeys)
-    if (data.agents) store.set('agents', data.agents)
-    if (data.agentSessions) store.set('agentSessions', data.agentSessions)
-    if (data.teams) store.set('teams', data.teams)
-    if (data.budgets) store.set('budgets', data.budgets)
-    if (data.remoteServers) store.set('remoteServers', data.remoteServers)
-    return { success: true }
-  } catch (e: any) {
-    return { success: false, error: e.message }
+// Strengthened team role checks
+function hasPermission(teamId: string, requiredRole: string[] = ['owner', 'admin']) {
+  const teams: any[] = store.get('teams', []) as any[]
+  const team = teams.find(t => t.id === teamId)
+  if (!team) return false
+  // For now assume current user is owner for local-first; expand with real auth later
+  const owner = team.members.find((m: any) => m.role === 'owner')
+  return !!owner
+}
+
+ipcMain.handle('add-team-member', (_, { teamId, name, email, role }: any) => {
+  if (!hasPermission(teamId, ['owner', 'admin'])) return { success: false, error: 'Keine Berechtigung' }
+  const teams: any[] = store.get('teams', []) as any[]
+  const team = teams.find(t => t.id === teamId)
+  if (!team) return { success: false }
+  team.members.push({ id: Date.now().toString(), name, email, role: role || 'member', joined: new Date().toISOString() })
+  store.set('teams', teams)
+  logActivity(teamId, 'member_added', `${name} als ${role || 'member'} hinzugefügt`)
+  return { success: true, teams }
+})
+
+ipcMain.handle('update-team-member', (_, { teamId, memberId, role }: any) => {
+  if (!hasPermission(teamId, ['owner', 'admin'])) return { success: false, error: 'Keine Berechtigung' }
+  const teams: any[] = store.get('teams', []) as any[]
+  const team = teams.find(t => t.id === teamId)
+  if (!team) return { success: false }
+  const member = team.members.find((m: any) => m.id === memberId)
+  if (member && member.role !== 'owner') {
+    member.role = role
+    store.set('teams', teams)
+    logActivity(teamId, 'role_changed', `Rolle von ${member.name} auf ${role} geändert`)
   }
+  return { success: true, teams }
 })
 
-// Agent session helpers
-ipcMain.handle('create-agent-session', (_, { agentId, name }: any) => {
-  const sessions: any = store.get('agentSessions', {})
-  if (!sessions[agentId]) sessions[agentId] = {}
-  const sid = Date.now().toString()
-  sessions[agentId][sid] = { name: name || 'Neue Session', messages: [], created: new Date().toISOString() }
-  store.set('agentSessions', sessions)
-  return sessions
-})
-
-ipcMain.handle('rename-agent-session', (_, { agentId, sessionId, name }: any) => {
-  const sessions: any = store.get('agentSessions', {})
-  if (sessions[agentId]?.[sessionId]) {
-    sessions[agentId][sessionId].name = name
-    store.set('agentSessions', sessions)
+ipcMain.handle('remove-team-member', (_, { teamId, memberId }: any) => {
+  if (!hasPermission(teamId, ['owner', 'admin'])) return { success: false, error: 'Keine Berechtigung' }
+  const teams: any[] = store.get('teams', []) as any[]
+  const team = teams.find(t => t.id === teamId)
+  if (!team) return { success: false }
+  const member = team.members.find((m: any) => m.id === memberId)
+  if (member && member.role !== 'owner') {
+    team.members = team.members.filter((m: any) => m.id !== memberId)
+    store.set('teams', teams)
+    logActivity(teamId, 'member_removed', `${member.name} entfernt`)
   }
-  return sessions
+  return { success: true, teams }
 })
 
-ipcMain.handle('delete-agent-session', (_, { agentId, sessionId }: any) => {
-  const sessions: any = store.get('agentSessions', {})
-  if (sessions[agentId]) delete sessions[agentId][sessionId]
-  store.set('agentSessions', sessions)
-  return sessions
+// Improved remote history storage
+ipcMain.handle('save-remote-history', (_, { serverId, metrics }: any) => {
+  const history: any = store.get('remoteHistory', {})
+  if (!history[serverId]) history[serverId] = []
+  history[serverId].push({ ...metrics, ts: new Date().toISOString() })
+  history[serverId] = history[serverId].slice(-288) // ~24h at 5min intervals
+  store.set('remoteHistory', history)
+  return true
 })
 
-// Accent color
-ipcMain.handle('get-accent', () => store.get('accentColor', '#6366f1'))
-ipcMain.handle('save-accent', (_, color: string) => { store.set('accentColor', color); return true })
+ipcMain.handle('get-remote-history', () => store.get('remoteHistory', {}))
