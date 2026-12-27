@@ -1,22 +1,29 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten, **KI-Agenten (inkl. vollständiger Verwaltung)** und optionaler Synchronisation.
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten, **KI-Agenten (inkl. Kosten-Tracking, Tags und mehreren Sessions)** und optionaler Synchronisation.
 
 ## Features
 
 - Alle gängigen Anbieter in einem modernen Glassmorphism-Dashboard
 - Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
 - **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
-- **KI-Agenten mit vollständiger Verwaltung**:
-  - Agenten anlegen, bearbeiten, duplizieren und löschen
+- **KI-Agenten**:
+  - Anlegen, Bearbeiten, Duplizieren, Löschen
+  - Tags und Filterung
   - Vorlagen (Researcher, Coder, Analyst, Writer)
-  - Direkter Chat-Runner mit OpenAI, Anthropic, Groq, OpenRouter, xAI und Ollama
-  - Session-Verlauf pro Agent (löschbar)
+  - Variablen im System-Prompt (`{{variable}}`)
+  - Mehrere Chat-Sessions pro Agent
+  - Ungefähre Kosten pro Lauf und Gesamt pro Agent
+  - Direkter Chat mit OpenAI, Anthropic, Groq, OpenRouter, xAI und Ollama
+- **Dashboard**:
+  - Verbrauchscharts der letzten Tage
+  - Budget-Fortschrittsbalken mit Farbwarnung
+  - Gesamt- und Agenten-Kosten
 - **Projekte / Tags** zur internen Verbrauchszuordnung
 - **Remote AI-Server** (Ollama + SSH)
 - **Team & Enterprise** mit Rollen und Sync
 - **Sicherheit**: Master-Passwort, Auto-Lock, Always-on-top
-- Kosten-Alarme, Prognose, Budgets, Charts, System-Tray, Export/Import
+- Kosten-Alarme, Prognose, Budgets, System-Tray, Export/Import
 - Light/Dark Theme, lokal-first
 
 ## Installation
@@ -31,10 +38,10 @@ npm run electron:dev
 ## Agenten nutzen
 
 1. Reiter **Agenten** öffnen
-2. Agenten anlegen, bearbeiten oder eine Vorlage wählen
-3. Anbieter und Modell wählen (API-Key muss in den Einstellungen hinterlegt sein)
-4. Im Chat-Bereich mit dem Agenten sprechen
-5. Verlauf pro Agent löschen oder Agenten duplizieren
+2. Agenten anlegen (mit Tags), bearbeiten oder eine Vorlage wählen
+3. Anbieter und Modell wählen (API-Key in den Einstellungen hinterlegen)
+4. Im Chat-Bereich mit dem Agenten sprechen (mehrere Sessions möglich)
+5. Kosten und Verlauf pro Session sehen
 
 ## Team-Synchronisation (optional)
 
