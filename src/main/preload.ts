@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('api', {
   importSettings: (json: string) => ipcRenderer.invoke('import-settings', json),
 
   getSecuritySettings: () => ipcRenderer.invoke('get-security-settings'),
+  setMasterPassword: (pw: string) => ipcRenderer.invoke('set-master-password', pw),
   checkMasterPassword: (pw: string) => ipcRenderer.invoke('check-master-password', pw),
 
   onRefresh: (cb: () => void) => ipcRenderer.on('refresh', cb),
