@@ -1,16 +1,13 @@
-// Add to header or dashboard:
+// Add near the Report button:
 
 <button onClick={async () => {
-  const res = await window.api?.generateReport?.()
-  if (res?.success) alert(res.report)
-}} className="px-4 py-2 glass rounded-2xl text-sm">Report</button>
-
-// In agent chat area, add tool button:
-
-<button onClick={async () => {
-  const q = prompt('Suchbegriff')
-  if (q) {
-    const res = await window.api?.agentTool?.({ tool: 'search', query: q })
-    if (res?.result) setAgentResponse(prev => prev + '\n\n' + res.result)
-  }
-}} className="px-3 py-1.5 glass rounded-xl text-sm ml-2">Suche</button>
+  const csv = await window.api?.exportReportCsv?.()
+  if (!csv) return
+  const blob = new Blob([csv], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `ai-usage-report-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}} className="px-4 py-2 glass rounded-2xl text-sm">CSV</button>
