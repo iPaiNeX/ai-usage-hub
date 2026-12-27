@@ -4,7 +4,8 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 
 ## Features
 
-- Alle gängigen Anbieter in einem modernen Glassmorphism-Dashboard
+- **19 Anbieter** in einem modernen Glassmorphism-Dashboard:
+  OpenAI, Anthropic, xAI/Grok, Gemini, Mistral, OpenRouter, Groq, Together, Cohere, Perplexity, DeepSeek, Fireworks, ElevenLabs, Azure OpenAI, Stability AI, Replicate, Hugging Face, AI21, Ollama
 - Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
 - **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
 - **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions und Vorlagen
