@@ -54,4 +54,5 @@ contextBridge.exposeInMainWorld('api', {
   getAgentSessions: () => ipcRenderer.invoke('get-agent-sessions'),
   saveAgentSessions: (s: any) => ipcRenderer.invoke('save-agent-sessions', s),
   runAgent: (data: any) => ipcRenderer.invoke('run-agent', data),
+  getAgentCosts: () => ipcRenderer.invoke('get-agent-costs'),
 })
