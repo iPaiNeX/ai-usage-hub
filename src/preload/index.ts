@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('api', {
   getRemoteServers: () => ipcRenderer.invoke('get-remote-servers'),
   saveRemoteServers: (servers: any[]) => ipcRenderer.invoke('save-remote-servers', servers),
   fetchRemoteStatus: (server: any) => ipcRenderer.invoke('fetch-remote-status', server),
+  getRemoteHistory: () => ipcRenderer.invoke('get-remote-history'),
+  remoteQuickAction: (data: any) => ipcRenderer.invoke('remote-quick-action', data),
 
   checkMasterPassword: (pw: string) => ipcRenderer.invoke('check-master-password', pw),
   setMasterPassword: (pw: string) => ipcRenderer.invoke('set-master-password', pw),
