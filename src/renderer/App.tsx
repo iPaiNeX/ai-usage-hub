@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Server, Play, Square } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Server, Search, Download, Users } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 const allProviders = [
@@ -29,12 +29,12 @@ export default function App() {
   const [budgets, setBudgets] = useState<Record<string, number>>({})
   const [usage, setUsage] = useState<any[]>([])
   const [history, setHistory] = useState<any[]>([])
-  const [forecasts, setForecasts] = useState<Record<string, any>>({})
   const [showSettings, setShowSettings] = useState(false)
   const [loading, setLoading] = useState(false)
   const [dark, setDark] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [security, setSecurity] = useState<any>({})
+  const [searchQuery, setSearchQuery] = useState('')
 
   const [agents, setAgents] = useState<any[]>([])
   const [selectedAgent, setSelectedAgent] = useState<any>(null)
@@ -48,11 +48,16 @@ export default function App() {
   const [agentCosts, setAgentCosts] = useState<any>({})
   const [filterTag, setFilterTag] = useState('')
 
-  // Remote
   const [servers, setServers] = useState<any[]>([])
   const [serverStatus, setServerStatus] = useState<Record<string, any>>({})
   const [remoteHistory, setRemoteHistory] = useState<any>({})
   const [newServer, setNewServer] = useState({ name: '', type: 'ollama', url: 'http://localhost:11434', host: '', user: '', password: '' })
+
+  const [teams, setTeams] = useState<any[]>([])
+  const [activityLogs, setActivityLogs] = useState<any>({})
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newMember, setNewMember] = useState({ name: '', email: '', role: 'member' })
+  const [selectedTeam, setSelectedTeam] = useState<any>(null)
 
   useEffect(() => {
     const init = async () => {
@@ -80,6 +85,11 @@ export default function App() {
       setServers(remote)
       const rh = await window.api?.getRemoteHistory?.() || {}
       setRemoteHistory(rh)
+
+      const t = await window.api?.getTeams() || []
+      setTeams(t)
+      const logs = await window.api?.getActivityLogs?.() || {}
+      setActivityLogs(logs)
 
       if (!sec?.hasMasterPassword) refreshAll(k)
     }
@@ -119,42 +129,49 @@ export default function App() {
     setUsage(results)
     const h = await window.api?.getHistory() || []
     setHistory(h)
-    const f = await window.api?.getForecast() || {}
-    setForecasts(f)
     const c = await window.api?.getAgentCosts?.() || {}
     setAgentCosts(c)
     setLoading(false)
   }
 
-  const refreshRemote = async () => {
-    const status: any = {}
-    for (const srv of servers) {
-      status[srv.id || srv.host || srv.url] = await window.api?.fetchRemoteStatus(srv)
-    }
-    setServerStatus(status)
-    const rh = await window.api?.getRemoteHistory?.() || {}
-    setRemoteHistory(rh)
+  const exportBackup = async () => {
+    const data = await window.api?.exportSettings()
+    if (!data) return
+    const blob = new Blob([data], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `ai-usage-hub-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
-  const addServer = async () => {
-    if (!newServer.name.trim()) return
-    const server = { ...newServer, id: Date.now().toString() }
-    const updated = [...servers, server]
-    setServers(updated)
-    await window.api?.saveRemoteServers(updated)
-    setNewServer({ name: '', type: 'ollama', url: 'http://localhost:11434', host: '', user: '', password: '' })
+  const createTeam = async () => {
+    if (!newTeamName.trim()) return
+    const t = await window.api?.createTeam(newTeamName)
+    setTeams(t || [])
+    setNewTeamName('')
+    const logs = await window.api?.getActivityLogs?.() || {}
+    setActivityLogs(logs)
   }
 
-  const removeServer = async (id: string) => {
-    const updated = servers.filter(s => s.id !== id)
-    setServers(updated)
-    await window.api?.saveRemoteServers(updated)
+  const addMember = async () => {
+    if (!selectedTeam || !newMember.name.trim()) return
+    await window.api?.addTeamMember({ teamId: selectedTeam.id, ...newMember })
+    const t = await window.api?.getTeams() || []
+    setTeams(t)
+    setSelectedTeam(t.find((x: any) => x.id === selectedTeam.id))
+    setNewMember({ name: '', email: '', role: 'member' })
+    const logs = await window.api?.getActivityLogs?.() || {}
+    setActivityLogs(logs)
   }
 
-  const quickAction = async (server: any, action: string, model?: string) => {
-    await window.api?.remoteQuickAction({ server, action, model })
-    setTimeout(refreshRemote, 800)
-  }
+  const searchResults = useMemo(() => {
+    if (!searchQuery.trim()) return []
+    const q = searchQuery.toLowerCase()
+    const agentHits = agents.filter(a => a.name.toLowerCase().includes(q) || (a.tags || []).some((t: string) => t.toLowerCase().includes(q)) || a.systemPrompt?.toLowerCase().includes(q))
+    return agentHits.map(a => ({ type: 'Agent', title: a.name, detail: a.provider }))
+  }, [searchQuery, agents])
 
   const chartData = useMemo(() => {
     const byDay: any = {}
@@ -165,77 +182,6 @@ export default function App() {
     })
     return Object.values(byDay).slice(-14)
   }, [history])
-
-  const saveAgent = async () => {
-    if (!newAgent.name.trim()) return
-    const agent = { ...newAgent, id: Date.now().toString(), tags: newAgent.tags.split(',').map(t => t.trim()).filter(Boolean) }
-    const updated = [...agents, agent]
-    setAgents(updated)
-    await window.api?.saveAgents(updated)
-    setNewAgent({ name: '', systemPrompt: '', provider: 'openai', model: 'gpt-4o-mini', tags: '' })
-    setSelectedAgent(agent)
-  }
-
-  const updateAgent = async () => {
-    if (!editingAgent) return
-    const tags = typeof editingAgent.tags === 'string' ? editingAgent.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : editingAgent.tags
-    const updatedAgent = { ...editingAgent, tags }
-    const updated = agents.map(a => a.id === updatedAgent.id ? updatedAgent : a)
-    setAgents(updated)
-    await window.api?.saveAgents(updated)
-    if (selectedAgent?.id === updatedAgent.id) setSelectedAgent(updatedAgent)
-    setEditingAgent(null)
-  }
-
-  const duplicateAgent = async (agent: any) => {
-    const copy = { ...agent, id: Date.now().toString(), name: agent.name + ' (Kopie)' }
-    const updated = [...agents, copy]
-    setAgents(updated)
-    await window.api?.saveAgents(updated)
-  }
-
-  const clearSession = async (agentId: string, sid: string) => {
-    const updated = { ...sessions }
-    if (updated[agentId]) delete updated[agentId][sid]
-    setSessions(updated)
-    await window.api?.saveAgentSessions(updated)
-  }
-
-  const useTemplate = (tpl: any) => {
-    setNewAgent({ ...newAgent, name: tpl.name, systemPrompt: tpl.systemPrompt })
-  }
-
-  const runAgent = async () => {
-    if (!selectedAgent || !agentPrompt.trim()) return
-    setAgentLoading(true)
-    setAgentResponse('')
-    const res = await window.api?.runAgent({
-      agentId: selectedAgent.id,
-      prompt: agentPrompt,
-      provider: selectedAgent.provider,
-      model: selectedAgent.model,
-      sessionId: currentSession,
-    })
-    setAgentLoading(false)
-    if (res?.success) {
-      setAgentResponse(res.response)
-      const updatedSessions = await window.api?.getAgentSessions() || {}
-      setSessions(updatedSessions)
-      const c = await window.api?.getAgentCosts?.() || {}
-      setAgentCosts(c)
-    } else {
-      setAgentResponse('Fehler: ' + (res?.error || 'Unbekannt'))
-    }
-    setAgentPrompt('')
-  }
-
-  const deleteAgent = async (id: string) => {
-    const updated = agents.filter(a => a.id !== id)
-    setAgents(updated)
-    await window.api?.saveAgents(updated)
-    if (selectedAgent?.id === id) setSelectedAgent(null)
-    if (editingAgent?.id === id) setEditingAgent(null)
-  }
 
   const totalSpent = useMemo(() => usage.reduce((s, u) => s + (u.spent || 0), 0), [usage])
   const filteredAgents = agents.filter(a => !filterTag || (a.tags || []).some((t: string) => t.toLowerCase().includes(filterTag.toLowerCase())))
@@ -260,17 +206,31 @@ export default function App() {
           <div className="p-2 rounded-2xl bg-indigo-500/10"><Activity className="w-8 h-8 text-indigo-500" /></div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">AI Usage Hub</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Suchen..." className="pl-9 pr-4 py-2 glass rounded-2xl text-sm w-48" />
+          </div>
+          <button onClick={exportBackup} className="p-2.5 glass rounded-2xl" title="Backup exportieren"><Download className="w-5 h-5" /></button>
           <button onClick={() => setDark(!dark)} className="p-2.5 glass rounded-2xl">{dark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}</button>
           <button onClick={() => refreshAll()} className="flex items-center gap-2 px-4 py-2.5 glass rounded-2xl"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Aktualisieren</button>
           <button onClick={() => setShowSettings(!showSettings)} className="p-2.5 glass rounded-2xl"><Settings className="w-5 h-5" /></button>
         </div>
       </header>
 
+      {searchQuery && searchResults.length > 0 && (
+        <div className="mb-6 glass rounded-2xl p-4">
+          <p className="text-sm font-medium mb-2">Suchergebnisse</p>
+          {searchResults.map((r, i) => (
+            <div key={i} className="text-sm py-1 border-b border-slate-200/20 last:border-0">{r.type}: <strong>{r.title}</strong> ({r.detail})</div>
+          ))}
+        </div>
+      )}
+
       <div className="flex gap-2 mb-8 flex-wrap">
         <button onClick={() => setTab('dashboard')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'dashboard' ? 'bg-indigo-500 text-white' : 'glass'}`}>Dashboard</button>
         <button onClick={() => setTab('agents')} className={`px-5 py-2.5 rounded-2xl font-medium flex items-center gap-2 ${tab === 'agents' ? 'bg-indigo-500 text-white' : 'glass'}`}><Bot className="w-4 h-4" /> Agenten</button>
-        <button onClick={() => { setTab('remote'); refreshRemote() }} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'remote' ? 'bg-indigo-500 text-white' : 'glass'}`}>Remote</button>
+        <button onClick={() => setTab('remote')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'remote' ? 'bg-indigo-500 text-white' : 'glass'}`}>Remote</button>
         <button onClick={() => setTab('team')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'team' ? 'bg-indigo-500 text-white' : 'glass'}`}>Team</button>
         <button onClick={() => setTab('security')} className={`px-5 py-2.5 rounded-2xl font-medium ${tab === 'security' ? 'bg-indigo-500 text-white' : 'glass'}`}>Sicherheit</button>
       </div>
@@ -348,203 +308,83 @@ export default function App() {
         </div>
       )}
 
-      {tab === 'remote' && (
-        <div>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-semibold flex items-center gap-2"><Server className="w-6 h-6" /> Remote AI-Server</h2>
-            <button onClick={refreshRemote} className="px-4 py-2 glass rounded-2xl flex items-center gap-2"><RefreshCw className="w-4 h-4" /> Status aktualisieren</button>
-          </div>
-
-          <div className="glass rounded-3xl p-6 mb-6">
-            <h3 className="font-medium mb-3">Server hinzufügen</h3>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-              <input value={newServer.name} onChange={e => setNewServer({ ...newServer, name: e.target.value })} placeholder="Name" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-              <select value={newServer.type} onChange={e => setNewServer({ ...newServer, type: e.target.value })} className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
-                <option value="ollama">Ollama</option>
-                <option value="ssh">SSH (nvidia-smi)</option>
-              </select>
-              {newServer.type === 'ollama' ? (
-                <input value={newServer.url} onChange={e => setNewServer({ ...newServer, url: e.target.value })} placeholder="URL" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-              ) : (
-                <>
-                  <input value={newServer.host} onChange={e => setNewServer({ ...newServer, host: e.target.value })} placeholder="Host" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                  <input value={newServer.user} onChange={e => setNewServer({ ...newServer, user: e.target.value })} placeholder="User" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                  <input type="password" value={newServer.password} onChange={e => setNewServer({ ...newServer, password: e.target.value })} placeholder="Passwort" className="px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                </>
-              )}
-              <button onClick={addServer} className="px-5 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Hinzufügen</button>
-            </div>
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-2">
-            {servers.map(srv => {
-              const id = srv.id || srv.host || srv.url
-              const status = serverStatus[id] || {}
-              const hist = remoteHistory[id] || []
-              return (
-                <div key={id} className="glass rounded-3xl p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-semibold">{srv.name}</h3>
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${status.online ? 'bg-emerald-500' : 'bg-red-500'}`} />
-                      <button onClick={() => removeServer(srv.id)} className="text-red-500"><Trash2 className="w-4 h-4" /></button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-500 mb-3">{srv.type} · {srv.url || srv.host}</p>
-
-                  {status.gpus?.length > 0 && (
-                    <div className="mb-3 space-y-1">
-                      {status.gpus.map((g: any, i: number) => (
-                        <div key={i} className="text-xs">
-                          <div className="flex justify-between"><span>GPU {g.index}: {g.name}</span><span>{g.utilization}%</span></div>
-                          <div className="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-0.5"><div className="h-full bg-indigo-500 rounded-full" style={{ width: `${g.utilization}%` }} /></div>
-                          <span className="text-slate-400">{g.memoryUsed}/{g.memoryTotal} MB</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {status.models?.length > 0 && (
-                    <div className="mb-3">
-                      <p className="text-xs font-medium mb-1">Laufende Modelle</p>
-                      {status.models.map((m: any, i: number) => (
-                        <div key={i} className="flex items-center justify-between text-xs py-1">
-                          <span>{m.name || m.model}</span>
-                          <button onClick={() => quickAction(srv, 'stop', m.name || m.model)} className="text-red-500 flex items-center gap-1"><Square className="w-3 h-3" /> Stop</button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {hist.length > 2 && (
-                    <div className="h-20">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={hist.slice(-24)}>
-                          <Line type="monotone" dataKey="gpu" stroke="#6366f1" strokeWidth={2} dot={false} />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
-
-                  {!status.online && status.error && <p className="text-xs text-red-500 mt-2">{status.error}</p>}
-                </div>
-              )
-            })}
-            {servers.length === 0 && <p className="text-slate-500 col-span-full text-center py-10">Noch keine Remote-Server hinterlegt.</p>}
-          </div>
-        </div>
-      )}
-
-      {tab === 'agents' && (
+      {tab === 'team' && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="glass rounded-3xl p-6 lg:col-span-1">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Bot className="w-5 h-5" /> Agenten</h2>
-
-            <input value={filterTag} onChange={e => setFilterTag(e.target.value)} placeholder="Nach Tag filtern..." className="w-full px-4 py-2 mb-4 bg-white/50 dark:bg-slate-800/50 rounded-2xl text-sm" />
-
-            {!editingAgent ? (
-              <div className="space-y-3 mb-6">
-                <input value={newAgent.name} onChange={e => setNewAgent({ ...newAgent, name: e.target.value })} placeholder="Name" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <textarea value={newAgent.systemPrompt} onChange={e => setNewAgent({ ...newAgent, systemPrompt: e.target.value })} placeholder="System-Prompt ({{variable}} möglich)" rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <input value={newAgent.tags} onChange={e => setNewAgent({ ...newAgent, tags: e.target.value })} placeholder="Tags (kommagetrennt)" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <select value={newAgent.provider} onChange={e => setNewAgent({ ...newAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
-                  {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <input value={newAgent.model} onChange={e => setNewAgent({ ...newAgent, model: e.target.value })} placeholder="Modell" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <button onClick={saveAgent} className="w-full py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center justify-center gap-2"><Plus className="w-4 h-4" /> Agent erstellen</button>
-              </div>
-            ) : (
-              <div className="space-y-3 mb-6 p-4 bg-indigo-500/10 rounded-2xl">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-medium">Bearbeiten</h3>
-                  <button onClick={() => setEditingAgent(null)} className="text-slate-500"><X className="w-4 h-4" /></button>
-                </div>
-                <input value={editingAgent.name} onChange={e => setEditingAgent({ ...editingAgent, name: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <textarea value={editingAgent.systemPrompt} onChange={e => setEditingAgent({ ...editingAgent, systemPrompt: e.target.value })} rows={4} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <input value={Array.isArray(editingAgent.tags) ? editingAgent.tags.join(', ') : editingAgent.tags || ''} onChange={e => setEditingAgent({ ...editingAgent, tags: e.target.value })} placeholder="Tags" className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <select value={editingAgent.provider} onChange={e => setEditingAgent({ ...editingAgent, provider: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl">
-                  {allProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <input value={editingAgent.model} onChange={e => setEditingAgent({ ...editingAgent, model: e.target.value })} className="w-full px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
-                <button onClick={updateAgent} className="w-full py-2.5 bg-emerald-500 text-white rounded-2xl">Speichern</button>
-              </div>
-            )}
-
-            <div className="mb-4">
-              <p className="text-sm font-medium mb-2">Vorlagen</p>
-              <div className="flex flex-wrap gap-2">
-                {agentTemplates.map(t => (
-                  <button key={t.name} onClick={() => useTemplate(t)} className="px-3 py-1 text-xs glass rounded-xl">{t.name}</button>
-                ))}
-              </div>
+          <div className="glass rounded-3xl p-6">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Users className="w-5 h-5" /> Teams</h2>
+            <div className="flex gap-2 mb-4">
+              <input value={newTeamName} onChange={e => setNewTeamName(e.target.value)} placeholder="Team-Name" className="flex-1 px-4 py-2.5 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+              <button onClick={createTeam} className="px-4 py-2.5 bg-indigo-500 text-white rounded-2xl"><Plus className="w-4 h-4" /></button>
             </div>
-
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {filteredAgents.map(a => (
-                <div key={a.id} className={`p-3 rounded-2xl flex justify-between items-center ${selectedAgent?.id === a.id ? 'bg-indigo-500/20' : 'bg-white/20 dark:bg-slate-800/30'}`}>
-                  <div onClick={() => { setSelectedAgent(a); setCurrentSession('default') }} className="flex-1 cursor-pointer">
-                    <p className="font-medium text-sm">{a.name}</p>
-                    <p className="text-xs text-slate-500">{a.provider} · ${(agentCosts[a.id] || 0).toFixed(4)}</p>
-                    {(a.tags || []).length > 0 && (
-                      <div className="flex gap-1 mt-1">
-                        {a.tags.slice(0, 3).map((t: string) => <span key={t} className="text-[10px] px-1.5 py-0.5 bg-indigo-500/20 rounded">{t}</span>)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-1">
-                    <button onClick={() => setEditingAgent(a)} className="p-1.5 text-indigo-500 hover:bg-indigo-500/10 rounded"><Edit3 className="w-4 h-4" /></button>
-                    <button onClick={() => duplicateAgent(a)} className="p-1.5 text-slate-500 hover:bg-slate-500/10 rounded"><Copy className="w-4 h-4" /></button>
-                    <button onClick={() => deleteAgent(a.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded"><Trash2 className="w-4 h-4" /></button>
-                  </div>
+            <div className="space-y-2">
+              {teams.map(t => (
+                <div key={t.id} onClick={() => setSelectedTeam(t)} className={`p-3 rounded-2xl cursor-pointer ${selectedTeam?.id === t.id ? 'bg-indigo-500/20' : 'bg-white/20 dark:bg-slate-800/30'}`}>
+                  <p className="font-medium">{t.name}</p>
+                  <p className="text-xs text-slate-500">{t.members?.length || 0} Mitglieder · Code: {t.inviteCode}</p>
                 </div>
               ))}
-              {filteredAgents.length === 0 && <p className="text-sm text-slate-500 text-center py-4">Keine Agenten.</p>}
+              {teams.length === 0 && <p className="text-sm text-slate-500 text-center py-4">Noch keine Teams.</p>}
             </div>
           </div>
 
           <div className="glass rounded-3xl p-6 lg:col-span-2">
-            {selectedAgent ? (
+            {selectedTeam ? (
               <>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquare className="w-5 h-5" /> {selectedAgent.name}</h2>
-                  <div className="flex items-center gap-2">
-                    <select value={currentSession} onChange={e => setCurrentSession(e.target.value)} className="text-xs px-2 py-1 glass rounded-lg">
-                      {Object.keys(sessions[selectedAgent.id] || { default: [] }).map(s => <option key={s} value={s}>{s === 'default' ? 'Standard' : s}</option>)}
-                    </select>
-                    <button onClick={() => clearSession(selectedAgent.id, currentSession)} className="text-xs text-red-500 hover:underline">Verlauf löschen</button>
-                  </div>
-                </div>
-                <div className="mb-4 p-3 bg-white/30 dark:bg-slate-800/40 rounded-2xl text-sm max-h-64 overflow-y-auto">
-                  {(sessions[selectedAgent.id]?.[currentSession] || []).slice(-12).map((m: any, i: number) => (
-                    <div key={i} className={`mb-2 ${m.role === 'user' ? 'text-right' : ''}`}>
-                      <span className={`inline-block px-3 py-1.5 rounded-2xl max-w-[80%] ${m.role === 'user' ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700'}`}>{m.content.slice(0, 300)}{m.content.length > 300 ? '...' : ''}</span>
-                      {m.cost > 0 && <span className="text-[10px] text-slate-400 ml-1">${m.cost.toFixed(4)}</span>}
+                <h2 className="text-xl font-semibold mb-4">{selectedTeam.name}</h2>
+                <div className="mb-6">
+                  <h3 className="font-medium mb-2">Mitglieder</h3>
+                  {selectedTeam.members?.map((m: any) => (
+                    <div key={m.id} className="flex items-center justify-between py-2 border-b border-slate-200/20">
+                      <div>
+                        <p className="text-sm font-medium">{m.name}</p>
+                        <p className="text-xs text-slate-500">{m.role} · {m.email}</p>
+                      </div>
+                      {m.role !== 'owner' && (
+                        <div className="flex gap-2">
+                          <select value={m.role} onChange={async (e) => { await window.api?.updateTeamMember({ teamId: selectedTeam.id, memberId: m.id, role: e.target.value }); const t = await window.api?.getTeams() || []; setTeams(t); setSelectedTeam(t.find((x: any) => x.id === selectedTeam.id)) }} className="text-xs px-2 py-1 glass rounded">
+                            <option value="admin">Admin</option>
+                            <option value="member">Member</option>
+                            <option value="viewer">Viewer</option>
+                          </select>
+                          <button onClick={async () => { await window.api?.removeTeamMember({ teamId: selectedTeam.id, memberId: m.id }); const t = await window.api?.getTeams() || []; setTeams(t); setSelectedTeam(t.find((x: any) => x.id === selectedTeam.id)) }} className="text-red-500 text-xs">Entfernen</button>
+                        </div>
+                      )}
                     </div>
                   ))}
-                  {!(sessions[selectedAgent.id]?.[currentSession]?.length) && <p className="text-slate-500 text-center py-4 text-xs">Noch keine Nachrichten.</p>}
                 </div>
-                <div className="flex gap-2">
-                  <input value={agentPrompt} onChange={e => setAgentPrompt(e.target.value)} onKeyDown={e => e.key === 'Enter' && runAgent()} placeholder="Nachricht..." className="flex-1 px-4 py-3 bg-white/50 dark:bg-slate-800/50 rounded-2xl outline-none" />
-                  <button onClick={runAgent} disabled={agentLoading} className="px-5 py-3 bg-indigo-500 text-white rounded-2xl flex items-center gap-2 disabled:opacity-50"><Send className="w-4 h-4" /> Senden</button>
-                </div>
-                {agentLoading && <p className="text-sm text-slate-500 mt-2">Agent denkt nach...</p>}
-                {agentResponse && (
-                  <div className="mt-4 p-4 bg-emerald-500/10 rounded-2xl">
-                    <p className="text-sm whitespace-pre-wrap">{agentResponse}</p>
+                <div className="mb-6 p-4 bg-indigo-500/10 rounded-2xl">
+                  <h3 className="font-medium mb-2">Mitglied hinzufügen</h3>
+                  <div className="grid gap-2 md:grid-cols-4">
+                    <input value={newMember.name} onChange={e => setNewMember({ ...newMember, name: e.target.value })} placeholder="Name" className="px-3 py-2 bg-white/50 dark:bg-slate-800/50 rounded-xl text-sm" />
+                    <input value={newMember.email} onChange={e => setNewMember({ ...newMember, email: e.target.value })} placeholder="E-Mail" className="px-3 py-2 bg-white/50 dark:bg-slate-800/50 rounded-xl text-sm" />
+                    <select value={newMember.role} onChange={e => setNewMember({ ...newMember, role: e.target.value })} className="px-3 py-2 bg-white/50 dark:bg-slate-800/50 rounded-xl text-sm">
+                      <option value="admin">Admin</option>
+                      <option value="member">Member</option>
+                      <option value="viewer">Viewer</option>
+                    </select>
+                    <button onClick={addMember} className="px-4 py-2 bg-indigo-500 text-white rounded-xl text-sm">Hinzufügen</button>
                   </div>
-                )}
+                </div>
+                <div>
+                  <h3 className="font-medium mb-2">Aktivität</h3>
+                  <div className="space-y-1 max-h-48 overflow-y-auto text-xs">
+                    {(activityLogs[selectedTeam.id] || []).slice().reverse().map((log: any, i: number) => (
+                      <div key={i} className="py-1 border-b border-slate-200/10">
+                        <span className="text-slate-400">{new Date(log.ts).toLocaleString('de-DE')}</span> – {log.detail}
+                      </div>
+                    ))}
+                    {!(activityLogs[selectedTeam.id]?.length) && <p className="text-slate-500">Noch keine Aktivität.</p>}
+                  </div>
+                </div>
               </>
             ) : (
-              <div className="text-center py-20 text-slate-500">
-                <Bot className="w-12 h-12 mx-auto mb-3 opacity-40" />
-                <p>Wähle einen Agenten oder erstelle einen neuen.</p>
-              </div>
+              <div className="text-center py-20 text-slate-500">Wähle ein Team oder erstelle eines.</div>
             )}
           </div>
         </div>
       )}
 
-      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Agenten + Remote + Charts · Lokal-first</footer>
+      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Suche · Backup · Team · Lokal-first</footer>
     </div>
   )
 }
