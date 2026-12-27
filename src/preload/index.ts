@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('api', {
   addTeamMember: (data: any) => ipcRenderer.invoke('add-team-member', data),
   updateTeamMember: (data: any) => ipcRenderer.invoke('update-team-member', data),
   removeTeamMember: (data: any) => ipcRenderer.invoke('remove-team-member', data),
+  getActivityLogs: () => ipcRenderer.invoke('get-activity-logs'),
 
   getSyncSettings: () => ipcRenderer.invoke('get-sync-settings'),
   saveSyncSettings: (s: any) => ipcRenderer.invoke('save-sync-settings', s),
