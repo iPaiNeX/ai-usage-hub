@@ -1,17 +1,17 @@
 # AI Usage Hub
 
-Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten, **KI-Agenten** und optionaler Synchronisation.
+Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Restkontingente deiner KI-Anbieter und Tools – mit Remote-Server-Monitoring, Team-Verwaltung, Multi-Keys, Projekten, **KI-Agenten (inkl. vollständiger Verwaltung)** und optionaler Synchronisation.
 
 ## Features
 
 - Alle gängigen Anbieter in einem modernen Glassmorphism-Dashboard
 - Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
 - **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
-- **KI-Agenten**:
-  - Agenten mit eigenem System-Prompt anlegen
+- **KI-Agenten mit vollständiger Verwaltung**:
+  - Agenten anlegen, bearbeiten, duplizieren und löschen
   - Vorlagen (Researcher, Coder, Analyst, Writer)
   - Direkter Chat-Runner mit OpenAI, Anthropic, Groq, OpenRouter, xAI und Ollama
-  - Session-Verlauf pro Agent
+  - Session-Verlauf pro Agent (löschbar)
 - **Projekte / Tags** zur internen Verbrauchszuordnung
 - **Remote AI-Server** (Ollama + SSH)
 - **Team & Enterprise** mit Rollen und Sync
@@ -31,9 +31,10 @@ npm run electron:dev
 ## Agenten nutzen
 
 1. Reiter **Agenten** öffnen
-2. Agenten anlegen oder eine Vorlage wählen
+2. Agenten anlegen, bearbeiten oder eine Vorlage wählen
 3. Anbieter und Modell wählen (API-Key muss in den Einstellungen hinterlegt sein)
 4. Im Chat-Bereich mit dem Agenten sprechen
+5. Verlauf pro Agent löschen oder Agenten duplizieren
 
 ## Team-Synchronisation (optional)
 
