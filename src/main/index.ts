@@ -3,6 +3,7 @@ import path from 'path'
 import Store from 'electron-store'
 import crypto from 'crypto'
 import { providers } from './providers'
+import { Client } from 'ssh2'
 
 const store = new Store()
 let mainWindow: BrowserWindow | null = null
@@ -120,6 +121,25 @@ async function callProviderChat(provider: string, model: string, system: string,
   throw new Error('Provider ' + provider + ' noch nicht für Chat unterstützt')
 }
 
+function sshExec(server: any, command: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const conn = new Client()
+    conn.on('ready', () => {
+      conn.exec(command, (err, stream) => {
+        if (err) { conn.end(); return reject(err) }
+        let out = ''
+        stream.on('data', (d: Buffer) => out += d.toString())
+        stream.on('close', () => { conn.end(); resolve(out) })
+      })
+    }).on('error', reject).connect({
+      host: server.host,
+      username: server.user || 'root',
+      privateKey: server.privateKey,
+      password: server.password,
+    })
+  })
+}
+
 app.whenReady().then(() => {
   createWindow()
 
@@ -229,7 +249,12 @@ app.whenReady().then(() => {
         const data = await res.json()
         return { online: true, models: data.models || [], note: 'Ollama online' }
       }
-      return { online: false, note: 'SSH-Status vorbereitet (ssh2)' }
+      if (server.type === 'ssh' && server.host) {
+        const gpu = await sshExec(server, 'nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits 2>/dev/null || echo "no-gpu"').catch(() => 'error')
+        const cpu = await sshExec(server, 'top -bn1 | head -5').catch(() => '')
+        return { online: true, gpu, cpu: cpu.slice(0, 200), note: 'SSH online' }
+      }
+      return { online: false, note: 'Kein Typ erkannt' }
     } catch (e: any) {
       return { online: false, error: e.message }
     }
@@ -363,6 +388,12 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('get-security-settings', () => store.get('security', { hasMasterPassword: false }))
+  ipcMain.handle('set-master-password', (_, pw: string) => {
+    const hash = crypto.createHash('sha256').update(pw).digest('hex')
+    store.set('masterPasswordHash', hash)
+    store.set('security', { hasMasterPassword: true })
+    return true
+  })
   ipcMain.handle('check-master-password', (_, pw: string) => {
     const hash = store.get('masterPasswordHash', '')
     return { success: !hash || hash === crypto.createHash('sha256').update(pw).digest('hex') }
