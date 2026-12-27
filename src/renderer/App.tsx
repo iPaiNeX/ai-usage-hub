@@ -11,6 +11,16 @@ const allProviders = [
   { id: 'openrouter', name: 'OpenRouter', color: '#8b5cf6' },
   { id: 'groq', name: 'Groq', color: '#f55036' },
   { id: 'together', name: 'Together AI', color: '#06b6d4' },
+  { id: 'cohere', name: 'Cohere', color: '#d97706' },
+  { id: 'perplexity', name: 'Perplexity', color: '#20b2aa' },
+  { id: 'deepseek', name: 'DeepSeek', color: '#4f46e5' },
+  { id: 'fireworks', name: 'Fireworks AI', color: '#ef4444' },
+  { id: 'elevenlabs', name: 'ElevenLabs', color: '#ec4899' },
+  { id: 'azure', name: 'Azure OpenAI', color: '#0078d4' },
+  { id: 'stability', name: 'Stability AI', color: '#8b5cf6' },
+  { id: 'replicate', name: 'Replicate', color: '#000000' },
+  { id: 'huggingface', name: 'Hugging Face', color: '#ff9d00' },
+  { id: 'ai21', name: 'AI21 Labs', color: '#6366f1' },
   { id: 'ollama', name: 'Ollama (lokal)', color: '#22c55e' },
 ]
 
@@ -261,7 +271,7 @@ export default function App() {
                   <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
                   <YAxis stroke="#94a3b8" fontSize={12} />
                   <Tooltip contentStyle={{ background: '#1e293b', border: 'none', borderRadius: 12 }} />
-                  {allProviders.slice(0, 5).map(p => (
+                  {allProviders.slice(0, 6).map(p => (
                     <Line key={p.id} type="monotone" dataKey={p.id} stroke={p.color} strokeWidth={2} dot={false} />
                   ))}
                 </LineChart>
@@ -272,7 +282,7 @@ export default function App() {
           {showSettings && (
             <div className="mb-8 p-6 glass rounded-3xl">
               <h2 className="text-xl font-semibold mb-4">Einstellungen & Budgets</h2>
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {allProviders.map(p => (
                   <div key={p.id} className="space-y-2">
                     <h3 className="font-medium text-sm">{p.name}</h3>
@@ -284,7 +294,7 @@ export default function App() {
             </div>
           )}
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {usage.map(u => {
               const budget = budgets[u.id] || 0
               const pct = budget > 0 ? Math.min((u.spent / budget) * 100, 100) : 0
@@ -292,6 +302,8 @@ export default function App() {
                 <div key={u.id} className="glass rounded-3xl p-5">
                   <h3 className="font-semibold text-sm mb-2">{u.name}</h3>
                   <p className="text-2xl font-bold">${u.spent?.toFixed(2) || '0.00'}</p>
+                  {u.remaining !== null && u.remaining !== undefined && <p className="text-xs text-slate-500 mt-1">Rest: {u.remaining} {u.unit || ''}</p>}
+                  {u.note && <p className="text-xs text-slate-400 mt-1">{u.note}</p>}
                   {budget > 0 && (
                     <div className="mt-3">
                       <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
@@ -384,7 +396,7 @@ export default function App() {
         </div>
       )}
 
-      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Suche · Backup · Team · Lokal-first</footer>
+      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · 19 Anbieter · Suche · Backup · Team · Lokal-first</footer>
     </div>
   )
 }
