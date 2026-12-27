@@ -1,62 +1,35 @@
 // ... existing code ...
 
-// Strengthened team role checks
-function hasPermission(teamId: string, requiredRole: string[] = ['owner', 'admin']) {
-  const teams: any[] = store.get('teams', []) as any[]
-  const team = teams.find(t => t.id === teamId)
-  if (!team) return false
-  // For now assume current user is owner for local-first; expand with real auth later
-  const owner = team.members.find((m: any) => m.role === 'owner')
-  return !!owner
+// Better cost estimation (simple model prices)
+const modelPrices: Record<string, number> = {
+  'gpt-4o': 0.005,
+  'gpt-4o-mini': 0.00015,
+  'claude-3-5-sonnet': 0.003,
+  'claude-3-haiku': 0.00025,
+  'gemini-1.5-pro': 0.00125,
+  'default': 0.001,
 }
 
-ipcMain.handle('add-team-member', (_, { teamId, name, email, role }: any) => {
-  if (!hasPermission(teamId, ['owner', 'admin'])) return { success: false, error: 'Keine Berechtigung' }
-  const teams: any[] = store.get('teams', []) as any[]
-  const team = teams.find(t => t.id === teamId)
-  if (!team) return { success: false }
-  team.members.push({ id: Date.now().toString(), name, email, role: role || 'member', joined: new Date().toISOString() })
-  store.set('teams', teams)
-  logActivity(teamId, 'member_added', `${name} als ${role || 'member'} hinzugefügt`)
-  return { success: true, teams }
+function estimateCost(model: string, tokens: number) {
+  const price = modelPrices[model] || modelPrices['default']
+  return (tokens / 1000) * price
+}
+
+// Scheduled report (desktop notification)
+ipcMain.handle('generate-report', async () => {
+  const history: any[] = store.get('history', []) as any[]
+  const agentCosts: any = store.get('agentCosts', {})
+  const total = history.reduce((s, h) => s + (h.spent || 0), 0)
+  const agentTotal = Object.values(agentCosts).reduce((a: any, b: any) => a + b, 0)
+  const report = `AI Usage Hub Report\nGesamt: $${total.toFixed(2)}\nAgenten: $${Number(agentTotal).toFixed(4)}\nZeitpunkt: ${new Date().toLocaleString('de-DE')}`
+  // In real Electron: new Notification({ title: 'AI Usage Report', body: report }).show()
+  return { success: true, report }
 })
 
-ipcMain.handle('update-team-member', (_, { teamId, memberId, role }: any) => {
-  if (!hasPermission(teamId, ['owner', 'admin'])) return { success: false, error: 'Keine Berechtigung' }
-  const teams: any[] = store.get('teams', []) as any[]
-  const team = teams.find(t => t.id === teamId)
-  if (!team) return { success: false }
-  const member = team.members.find((m: any) => m.id === memberId)
-  if (member && member.role !== 'owner') {
-    member.role = role
-    store.set('teams', teams)
-    logActivity(teamId, 'role_changed', `Rolle von ${member.name} auf ${role} geändert`)
+// Simple agent tool example (web search placeholder)
+ipcMain.handle('agent-tool', async (_, { tool, query }: any) => {
+  if (tool === 'search') {
+    return { result: `Suche nach "${query}" – Ergebnis würde hier erscheinen (externer Dienst).` }
   }
-  return { success: true, teams }
+  return { result: 'Tool nicht gefunden' }
 })
-
-ipcMain.handle('remove-team-member', (_, { teamId, memberId }: any) => {
-  if (!hasPermission(teamId, ['owner', 'admin'])) return { success: false, error: 'Keine Berechtigung' }
-  const teams: any[] = store.get('teams', []) as any[]
-  const team = teams.find(t => t.id === teamId)
-  if (!team) return { success: false }
-  const member = team.members.find((m: any) => m.id === memberId)
-  if (member && member.role !== 'owner') {
-    team.members = team.members.filter((m: any) => m.id !== memberId)
-    store.set('teams', teams)
-    logActivity(teamId, 'member_removed', `${member.name} entfernt`)
-  }
-  return { success: true, teams }
-})
-
-// Improved remote history storage
-ipcMain.handle('save-remote-history', (_, { serverId, metrics }: any) => {
-  const history: any = store.get('remoteHistory', {})
-  if (!history[serverId]) history[serverId] = []
-  history[serverId].push({ ...metrics, ts: new Date().toISOString() })
-  history[serverId] = history[serverId].slice(-288) // ~24h at 5min intervals
-  store.set('remoteHistory', history)
-  return true
-})
-
-ipcMain.handle('get-remote-history', () => store.get('remoteHistory', {}))
