@@ -1,6 +1,6 @@
 {
   "name": "ai-usage-hub",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Unified AI provider usage dashboard with remote server monitoring, security and network integrations",
   "main": "dist/main/index.js",
   "scripts": {
