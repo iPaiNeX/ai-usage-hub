@@ -47,4 +47,11 @@ contextBridge.exposeInMainWorld('api', {
   saveProjects: (p: any[]) => ipcRenderer.invoke('save-projects', p),
   getAllocations: () => ipcRenderer.invoke('get-allocations'),
   saveAllocations: (a: any[]) => ipcRenderer.invoke('save-allocations', a),
+
+  // Agents
+  getAgents: () => ipcRenderer.invoke('get-agents'),
+  saveAgents: (agents: any[]) => ipcRenderer.invoke('save-agents', agents),
+  getAgentSessions: () => ipcRenderer.invoke('get-agent-sessions'),
+  saveAgentSessions: (s: any) => ipcRenderer.invoke('save-agent-sessions', s),
+  runAgent: (data: any) => ipcRenderer.invoke('run-agent', data),
 })
