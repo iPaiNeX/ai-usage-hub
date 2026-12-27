@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Server, Search, Download, Upload, Users, Filter } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, Send, Edit3, Server, Search, Download, Upload, Users } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { AgentForm } from './components/AgentForm'
 import { RemoteForm } from './components/RemoteForm'
@@ -34,14 +34,10 @@ export default function App() {
   const [budgets, setBudgets] = useState<Record<string, number>>({})
   const [usage, setUsage] = useState<any[]>([])
   const [history, setHistory] = useState<any[]>([])
-  const [showSettings, setShowSettings] = useState(false)
   const [loading, setLoading] = useState(false)
   const [dark, setDark] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [searchQuery, setSearchQuery] = useState('')
-  const [dashboardFilter, setDashboardFilter] = useState<'all' | 'active' | 'budget' | 'errors'>('all')
   const [accent, setAccent] = useState('#6366f1')
-  const [dailyReport, setDailyReport] = useState(false)
 
   const [agents, setAgents] = useState<any[]>([])
   const [selectedAgent, setSelectedAgent] = useState<any>(null)
@@ -51,21 +47,14 @@ export default function App() {
   const [sessions, setSessions] = useState<any>({})
   const [currentSession, setCurrentSession] = useState('default')
   const [agentCosts, setAgentCosts] = useState<any>({})
-  const [filterTag, setFilterTag] = useState('')
-  const [agentVars, setAgentVars] = useState<Record<string, string>>({})
   const [showAgentForm, setShowAgentForm] = useState(false)
   const [editingAgent, setEditingAgent] = useState<any>(null)
 
   const [servers, setServers] = useState<any[]>([])
-  const [serverStatus, setServerStatus] = useState<Record<string, any>>({})
-  const [remoteHistory, setRemoteHistory] = useState<any>({})
   const [showRemoteForm, setShowRemoteForm] = useState(false)
 
   const [teams, setTeams] = useState<any[]>([])
-  const [activityLogs, setActivityLogs] = useState<any>({})
   const [newTeamName, setNewTeamName] = useState('')
-  const [newMember, setNewMember] = useState({ name: '', email: '', role: 'member' })
-  const [selectedTeam, setSelectedTeam] = useState<any>(null)
 
   useEffect(() => {
     const init = async () => {
@@ -82,8 +71,6 @@ export default function App() {
       setDark(theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches))
       const acc = await window.api?.getAccent?.() || '#6366f1'
       setAccent(acc)
-      const dr = await window.api?.getDailyReport?.() || false
-      setDailyReport(dr)
 
       const a = await window.api?.getAgents() || []
       setAgents(a)
@@ -94,13 +81,9 @@ export default function App() {
 
       const remote = await window.api?.getRemoteServers() || []
       setServers(remote)
-      const rh = await window.api?.getRemoteHistory?.() || {}
-      setRemoteHistory(rh)
 
       const t = await window.api?.getTeams() || []
       setTeams(t)
-      const logs = await window.api?.getActivityLogs?.() || {}
-      setActivityLogs(logs)
 
       if (!sec?.hasMasterPassword) refreshAll(k)
     }
@@ -189,7 +172,7 @@ export default function App() {
       provider: selectedAgent.provider,
       model: selectedAgent.model,
       sessionId: currentSession,
-      variables: agentVars,
+      variables: {},
     })
     setAgentLoading(false)
     if (res?.success) {
@@ -204,6 +187,14 @@ export default function App() {
     setAgentPrompt('')
   }
 
+  const createTeam = async () => {
+    if (!newTeamName.trim()) return
+    const t = await window.api?.createTeam(newTeamName)
+    setTeams(t || [])
+    setNewTeamName('')
+  }
+
+  const totalSpent = useMemo(() => usage.reduce((s, u) => s + (u.spent || 0), 0), [usage])
   const currentMessages = sessions[selectedAgent?.id]?.[currentSession]?.messages || []
 
   if (locked) {
@@ -226,7 +217,7 @@ export default function App() {
           <div className="p-2 rounded-2xl bg-indigo-500/10"><Activity className="w-8 h-8 text-indigo-500" /></div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">AI Usage Hub</h1>
         </div>
-        <div className="flex gap-2 items-center flex-wrap">
+        <div className="flex gap-2 items-center">
           <button onClick={() => setDark(!dark)} className="p-2.5 glass rounded-2xl">{dark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}</button>
           <button onClick={() => refreshAll()} className="flex items-center gap-2 px-4 py-2.5 glass rounded-2xl"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Aktualisieren</button>
         </div>
@@ -239,6 +230,45 @@ export default function App() {
         <button onClick={() => setTab('team')} className={`px-5 py-2.5 rounded-2xl font-medium transition ${tab === 'team' ? 'bg-indigo-500 text-white' : 'glass'}`}>Team</button>
         <button onClick={() => setTab('security')} className={`px-5 py-2.5 rounded-2xl font-medium transition ${tab === 'security' ? 'bg-indigo-500 text-white' : 'glass'}`}>Sicherheit</button>
       </div>
+
+      {tab === 'dashboard' && (
+        <div>
+          <div className="grid gap-4 md:grid-cols-3 mb-8">
+            <div className="glass rounded-2xl p-6 text-center">
+              <p className="text-sm text-slate-500 mb-1">Gesamt verbraucht</p>
+              <p className="text-3xl font-bold text-indigo-500">${totalSpent.toFixed(2)}</p>
+            </div>
+            <div className="glass rounded-2xl p-6 text-center">
+              <p className="text-sm text-slate-500 mb-1">Agenten-Kosten</p>
+              <p className="text-3xl font-bold text-emerald-500">${Object.values(agentCosts).reduce((a: any, b: any) => a + b, 0).toFixed(4)}</p>
+            </div>
+            <div className="glass rounded-2xl p-6 text-center">
+              <p className="text-sm text-slate-500 mb-1">Aktive Anbieter</p>
+              <p className="text-3xl font-bold text-purple-500">{usage.filter(u => u.spent > 0).length}</p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {usage.map(u => (
+              <div key={u.id} className="glass rounded-2xl p-5">
+                <div className="flex justify-between items-start mb-2">
+                  <h3 className="font-semibold">{u.name}</h3>
+                  <span className="text-sm font-bold" style={{ color: u.color }}>${(u.spent || 0).toFixed(2)}</span>
+                </div>
+                {errors[u.id] && <p className="text-xs text-red-400">{errors[u.id]}</p>}
+                {budgets[u.id] > 0 && (
+                  <div className="mt-2">
+                    <div className="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                      <div className="h-full bg-indigo-500" style={{ width: `${Math.min(100, ((u.spent || 0) / budgets[u.id]) * 100)}%` }} />
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">Budget: ${budgets[u.id]}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {tab === 'agents' && (
         <div className="grid md:grid-cols-3 gap-6">
@@ -305,6 +335,30 @@ export default function App() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === 'team' && (
+        <div className="glass rounded-3xl p-6 max-w-lg">
+          <h2 className="text-xl font-semibold mb-4">Teams</h2>
+          <div className="flex gap-2 mb-6">
+            <input value={newTeamName} onChange={e => setNewTeamName(e.target.value)} placeholder="Team-Name" className="flex-1 px-4 py-2 glass rounded-2xl" />
+            <button onClick={createTeam} className="px-4 py-2 bg-indigo-500 text-white rounded-2xl">Erstellen</button>
+          </div>
+          {teams.map(t => (
+            <div key={t.id} className="p-4 mb-3 bg-white/10 rounded-2xl">
+              <p className="font-medium">{t.name}</p>
+              <p className="text-sm text-slate-500">{t.members?.length || 0} Mitglieder • Code: {t.inviteCode}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'security' && (
+        <div className="glass rounded-3xl p-6 max-w-lg">
+          <h2 className="text-xl font-semibold mb-4">Sicherheit</h2>
+          <p className="text-slate-500 mb-4">Master-Passwort und Auto-Lock können hier konfiguriert werden.</p>
+          <p className="text-sm">Aktuell: {locked ? 'Gesperrt' : 'Entsperrt'}</p>
         </div>
       )}
 
