@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Server, Search, Download, Users } from 'lucide-react'
+import { Settings, RefreshCw, Activity, Moon, Sun, Plus, Trash2, Lock, Bot, MessageSquare, Send, Edit3, Copy, X, Server, Search, Download, Upload, Users, Filter } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 const allProviders = [
@@ -31,6 +31,8 @@ const agentTemplates = [
   { name: 'Writer', systemPrompt: 'Du bist ein kreativer Schreibassistent. Schreibe klar, überzeugend und passend zum gewünschten Stil.' },
 ]
 
+const accentPresets = ['#6366f1', '#10b981', '#f97316', '#3b82f6', '#ec4899', '#8b5cf6']
+
 export default function App() {
   const [tab, setTab] = useState<'dashboard' | 'remote' | 'security' | 'team' | 'agents'>('dashboard')
   const [locked, setLocked] = useState(false)
@@ -45,6 +47,8 @@ export default function App() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [security, setSecurity] = useState<any>({})
   const [searchQuery, setSearchQuery] = useState('')
+  const [dashboardFilter, setDashboardFilter] = useState<'all' | 'active' | 'budget' | 'errors'>('all')
+  const [accent, setAccent] = useState('#6366f1')
 
   const [agents, setAgents] = useState<any[]>([])
   const [selectedAgent, setSelectedAgent] = useState<any>(null)
@@ -57,6 +61,7 @@ export default function App() {
   const [currentSession, setCurrentSession] = useState('default')
   const [agentCosts, setAgentCosts] = useState<any>({})
   const [filterTag, setFilterTag] = useState('')
+  const [agentVars, setAgentVars] = useState<Record<string, string>>({})
 
   const [servers, setServers] = useState<any[]>([])
   const [serverStatus, setServerStatus] = useState<Record<string, any>>({})
@@ -83,6 +88,8 @@ export default function App() {
       setHistory(h)
       const theme = await window.api?.getTheme()
       setDark(theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches))
+      const acc = await window.api?.getAccent?.() || '#6366f1'
+      setAccent(acc)
 
       const a = await window.api?.getAgents() || []
       setAgents(a)
@@ -110,8 +117,12 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    if (!locked) window.api?.saveTheme(dark ? 'dark' : 'light')
-  }, [dark])
+    document.documentElement.style.setProperty('--accent', accent)
+    if (!locked) {
+      window.api?.saveTheme(dark ? 'dark' : 'light')
+      window.api?.saveAccent?.(accent)
+    }
+  }, [dark, accent])
 
   const unlock = async () => {
     const res = await window.api?.checkMasterPassword(password)
@@ -156,6 +167,19 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  const importBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const text = await file.text()
+    const res = await window.api?.importSettings(text)
+    if (res?.success) {
+      alert('Backup importiert – Seite wird neu geladen')
+      window.location.reload()
+    } else {
+      alert('Import fehlgeschlagen: ' + (res?.error || 'Unbekannt'))
+    }
+  }
+
   const createTeam = async () => {
     if (!newTeamName.trim()) return
     const t = await window.api?.createTeam(newTeamName)
@@ -194,7 +218,54 @@ export default function App() {
   }, [history])
 
   const totalSpent = useMemo(() => usage.reduce((s, u) => s + (u.spent || 0), 0), [usage])
+  const filteredUsage = useMemo(() => {
+    return usage.filter(u => {
+      if (dashboardFilter === 'active') return u.spent > 0
+      if (dashboardFilter === 'budget') return (budgets[u.id] || 0) > 0
+      if (dashboardFilter === 'errors') return !!errors[u.id]
+      return true
+    })
+  }, [usage, dashboardFilter, budgets, errors])
+
   const filteredAgents = agents.filter(a => !filterTag || (a.tags || []).some((t: string) => t.toLowerCase().includes(filterTag.toLowerCase())))
+
+  const detectedVars = useMemo(() => {
+    if (!selectedAgent?.systemPrompt) return []
+    const matches = selectedAgent.systemPrompt.match(/\{\{([^}]+)\}\}/g) || []
+    return [...new Set(matches.map((m: string) => m.slice(2, -2).trim()))]
+  }, [selectedAgent])
+
+  const runAgent = async () => {
+    if (!selectedAgent || !agentPrompt.trim()) return
+    setAgentLoading(true)
+    setAgentResponse('')
+    const res = await window.api?.runAgent({
+      agentId: selectedAgent.id,
+      prompt: agentPrompt,
+      provider: selectedAgent.provider,
+      model: selectedAgent.model,
+      sessionId: currentSession,
+      variables: agentVars,
+    })
+    setAgentLoading(false)
+    if (res?.success) {
+      setAgentResponse(res.response)
+      const updatedSessions = await window.api?.getAgentSessions() || {}
+      setSessions(updatedSessions)
+      const c = await window.api?.getAgentCosts?.() || {}
+      setAgentCosts(c)
+    } else {
+      setAgentResponse('Fehler: ' + (res?.error || 'Unbekannt'))
+    }
+    setAgentPrompt('')
+  }
+
+  const createNewSession = async () => {
+    if (!selectedAgent) return
+    const name = prompt('Name der neuen Session', 'Neue Session') || 'Neue Session'
+    const updated = await window.api?.createAgentSession({ agentId: selectedAgent.id, name })
+    setSessions(updated || {})
+  }
 
   if (locked) {
     return (
@@ -222,6 +293,10 @@ export default function App() {
             <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Suchen..." className="pl-9 pr-4 py-2 glass rounded-2xl text-sm w-48" />
           </div>
           <button onClick={exportBackup} className="p-2.5 glass rounded-2xl" title="Backup exportieren"><Download className="w-5 h-5" /></button>
+          <label className="p-2.5 glass rounded-2xl cursor-pointer" title="Backup importieren">
+            <Upload className="w-5 h-5" />
+            <input type="file" accept=".json" onChange={importBackup} className="hidden" />
+          </label>
           <button onClick={() => setDark(!dark)} className="p-2.5 glass rounded-2xl">{dark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}</button>
           <button onClick={() => refreshAll()} className="flex items-center gap-2 px-4 py-2.5 glass rounded-2xl"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Aktualisieren</button>
           <button onClick={() => setShowSettings(!showSettings)} className="p-2.5 glass rounded-2xl"><Settings className="w-5 h-5" /></button>
@@ -247,20 +322,47 @@ export default function App() {
 
       {tab === 'dashboard' && (
         <div>
-          <div className="grid gap-4 md:grid-cols-3 mb-8">
-            <div className="glass rounded-2xl p-6 text-center">
-              <p className="text-sm text-slate-500 mb-1">Gesamt verbraucht</p>
-              <p className="text-3xl font-bold text-indigo-500">${totalSpent.toFixed(2)}</p>
+          <div className="flex items-center justify-between mb-6">
+            <div className="grid gap-4 md:grid-cols-3 flex-1">
+              <div className="glass rounded-2xl p-6 text-center">
+                <p className="text-sm text-slate-500 mb-1">Gesamt verbraucht</p>
+                <p className="text-3xl font-bold text-indigo-500">${totalSpent.toFixed(2)}</p>
+              </div>
+              <div className="glass rounded-2xl p-6 text-center">
+                <p className="text-sm text-slate-500 mb-1">Agenten-Kosten</p>
+                <p className="text-3xl font-bold text-emerald-500">${Object.values(agentCosts).reduce((a: any, b: any) => a + b, 0).toFixed(4)}</p>
+              </div>
+              <div className="glass rounded-2xl p-6 text-center">
+                <p className="text-sm text-slate-500 mb-1">Aktive Anbieter</p>
+                <p className="text-3xl font-bold text-purple-500">{usage.filter(u => u.spent > 0).length}</p>
+              </div>
             </div>
-            <div className="glass rounded-2xl p-6 text-center">
-              <p className="text-sm text-slate-500 mb-1">Agenten-Kosten</p>
-              <p className="text-3xl font-bold text-emerald-500">${Object.values(agentCosts).reduce((a: any, b: any) => a + b, 0).toFixed(4)}</p>
-            </div>
-            <div className="glass rounded-2xl p-6 text-center">
-              <p className="text-sm text-slate-500 mb-1">Aktive Anbieter</p>
-              <p className="text-3xl font-bold text-purple-500">{usage.filter(u => u.spent > 0).length}</p>
+            <div className="ml-4">
+              <select value={dashboardFilter} onChange={e => setDashboardFilter(e.target.value as any)} className="px-4 py-2 glass rounded-2xl">
+                <option value="all">Alle</option>
+                <option value="active">Nur aktive</option>
+                <option value="budget">Mit Budget</option>
+                <option value="errors">Mit Fehlern</option>
+              </select>
             </div>
           </div>
+
+          {Object.keys(agentCosts).length > 0 && (
+            <div className="glass rounded-3xl p-6 mb-8">
+              <h2 className="text-lg font-semibold mb-4">Kosten nach Agent</h2>
+              <div className="grid gap-2 md:grid-cols-3">
+                {Object.entries(agentCosts).map(([id, cost]: any) => {
+                  const ag = agents.find(a => a.id === id)
+                  return (
+                    <div key={id} className="p-3 bg-white/20 dark:bg-slate-800/30 rounded-2xl">
+                      <p className="text-sm font-medium">{ag?.name || id}</p>
+                      <p className="text-lg font-bold text-emerald-500">${Number(cost).toFixed(4)}</p>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {chartData.length > 0 && (
             <div className="glass rounded-3xl p-6 mb-8">
@@ -282,6 +384,14 @@ export default function App() {
           {showSettings && (
             <div className="mb-8 p-6 glass rounded-3xl">
               <h2 className="text-xl font-semibold mb-4">Einstellungen & Budgets</h2>
+              <div className="mb-6">
+                <h3 className="font-medium mb-2">Akzentfarbe</h3>
+                <div className="flex gap-2">
+                  {accentPresets.map(c => (
+                    <button key={c} onClick={() => setAccent(c)} className={`w-8 h-8 rounded-full border-2 ${accent === c ? 'border-white' : 'border-transparent'}`} style={{ background: c }} />
+                  ))}
+                </div>
+              </div>
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {allProviders.map(p => (
                   <div key={p.id} className="space-y-2">
@@ -295,7 +405,7 @@ export default function App() {
           )}
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {usage.map(u => {
+            {filteredUsage.map(u => {
               const budget = budgets[u.id] || 0
               const pct = budget > 0 ? Math.min((u.spent / budget) * 100, 100) : 0
               return (
@@ -316,6 +426,73 @@ export default function App() {
                 </div>
               )
             })}
+          </div>
+        </div>
+      )}
+
+      {tab === 'agents' && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="glass rounded-3xl p-6">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2"><Bot className="w-5 h-5" /> Agenten</h2>
+            <input value={filterTag} onChange={e => setFilterTag(e.target.value)} placeholder="Nach Tag filtern" className="w-full px-4 py-2 mb-4 bg-white/50 dark:bg-slate-800/50 rounded-2xl" />
+            <div className="space-y-2 max-h-96 overflow-y-auto">
+              {filteredAgents.map(a => (
+                <div key={a.id} onClick={() => setSelectedAgent(a)} className={`p-3 rounded-2xl cursor-pointer ${selectedAgent?.id === a.id ? 'bg-indigo-500/20' : 'bg-white/20 dark:bg-slate-800/30'}`}>
+                  <p className="font-medium">{a.name}</p>
+                  <p className="text-xs text-slate-500">{a.provider} · ${(agentCosts[a.id] || 0).toFixed(4)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="glass rounded-3xl p-6 lg:col-span-2">
+            {selectedAgent ? (
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-semibold">{selectedAgent.name}</h2>
+                  <div className="flex gap-2">
+                    <button onClick={createNewSession} className="px-3 py-1.5 glass rounded-xl text-sm"><Plus className="w-4 h-4 inline" /> Session</button>
+                  </div>
+                </div>
+
+                <div className="mb-4">
+                  <label className="text-sm font-medium">Session</label>
+                  <select value={currentSession} onChange={e => setCurrentSession(e.target.value)} className="w-full px-4 py-2 bg-white/50 dark:bg-slate-800/50 rounded-2xl mt-1">
+                    <option value="default">Default</option>
+                    {Object.entries(sessions[selectedAgent.id] || {}).map(([sid, s]: any) => (
+                      <option key={sid} value={sid}>{s.name || sid}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {detectedVars.length > 0 && (
+                  <div className="mb-4 p-4 bg-indigo-500/10 rounded-2xl">
+                    <p className="text-sm font-medium mb-2">Variablen</p>
+                    {detectedVars.map(v => (
+                      <div key={v} className="mb-2">
+                        <label className="text-xs text-slate-500">{v}</label>
+                        <input value={agentVars[v] || ''} onChange={e => setAgentVars({ ...agentVars, [v]: e.target.value })} className="w-full px-3 py-1.5 bg-white/50 dark:bg-slate-800/50 rounded-xl text-sm" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mb-4">
+                  <textarea value={agentPrompt} onChange={e => setAgentPrompt(e.target.value)} placeholder="Nachricht an den Agenten..." className="w-full px-4 py-3 bg-white/50 dark:bg-slate-800/50 rounded-2xl min-h-[100px]" />
+                  <button onClick={runAgent} disabled={agentLoading} className="mt-2 px-6 py-2.5 bg-indigo-500 text-white rounded-2xl flex items-center gap-2">
+                    {agentLoading ? 'Läuft...' : <><Send className="w-4 h-4" /> Senden</>}
+                  </button>
+                </div>
+
+                {agentResponse && (
+                  <div className="p-4 bg-white/30 dark:bg-slate-800/40 rounded-2xl whitespace-pre-wrap text-sm">
+                    {agentResponse}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-center py-20 text-slate-500">Wähle einen Agenten.</div>
+            )}
           </div>
         </div>
       )}
@@ -396,7 +573,7 @@ export default function App() {
         </div>
       )}
 
-      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · 19 Anbieter · Suche · Backup · Team · Lokal-first</footer>
+      <footer className="mt-10 text-center text-sm text-slate-500">AI Usage Hub · Import/Export · Filter · Sessions · Variablen · Akzentfarbe</footer>
     </div>
   )
 }
