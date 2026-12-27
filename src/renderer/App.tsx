@@ -1,13 +1,19 @@
-// Add near the Report button:
+// In the settings section add:
 
-<button onClick={async () => {
-  const csv = await window.api?.exportReportCsv?.()
-  if (!csv) return
-  const blob = new Blob([csv], { type: 'text/csv' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `ai-usage-report-${new Date().toISOString().slice(0, 10)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
-}} className="px-4 py-2 glass rounded-2xl text-sm">CSV</button>
+const [dailyReport, setDailyReport] = useState(false)
+
+// In init:
+const dr = await window.api?.getDailyReport?.() || false
+setDailyReport(dr)
+
+// In settings UI:
+<div className="mb-4">
+  <label className="flex items-center gap-2">
+    <input type="checkbox" checked={dailyReport} onChange={async (e) => {
+      const v = e.target.checked
+      setDailyReport(v)
+      await window.api?.setDailyReport?.(v)
+    }} />
+    Täglichen Report aktivieren (Notification beim Start)
+  </label>
+</div>
