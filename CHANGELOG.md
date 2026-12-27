@@ -5,6 +5,8 @@
 ### Added
 - Saubere, vollständige `main/index.ts` mit allen Handlern an einem Ort
 - Optionale echte Agenten-Web-Suche (Tavily API-Key)
+- **Echte Chat-Completions** für OpenAI, Anthropic, xAI, Gemini, Groq, Together, OpenRouter, Fireworks
+- Basis-Remote-Status für Ollama (SSH vorbereitet)
 - Version auf 1.3.0 angehoben
 
 ### Improved
