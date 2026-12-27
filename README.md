@@ -7,14 +7,14 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
 - **19 Anbieter** in einem modernen Glassmorphism-Dashboard
 - Echte API-Abfragen wo möglich + Key-Validierung + automatische Retries
 - **Multi-Keys**: Persönlicher Key + Org-/Admin-Key getrennt
-- **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions, Variablen und Tools (Suche, Zusammenfassung, Übersetzung)
+- **KI-Agenten** mit Tags, Kosten-Tracking, mehreren Sessions, Variablen und Tools (verbesserte Suche, Zusammenfassung, Übersetzung)
 - **Dashboard** mit Verbrauchscharts, Budget-Balken, Filter und Kosten nach Agent
 - **Remote AI-Server** mit detaillierten Verlaufsdiagrammen (GPU/CPU/RAM)
 - **Team & Enterprise** mit strengeren Rollenprüfungen
 - **Globale Suche** über Agenten
 - **Backup Export & Import** (JSON)
 - **Akzentfarbe** wählbar
-- **Reports**: Zusammenfassung + CSV-Export
+- **Reports**: Zusammenfassung + CSV-Export + optionale tägliche Notification
 - **Bessere Kosten-Schätzung** mit Modell-Preisen
 - **Sicherheit**: Master-Passwort, Auto-Lock, Always-on-top
 - Light/Dark Theme, lokal-first
@@ -30,8 +30,8 @@ npm run electron:dev
 
 ## Neu
 
-- **CSV-Export**: Button neben dem Report – lädt eine CSV mit Verbrauch und Agenten-Kosten herunter
-- Weitere Agenten-Tools: Suche, Zusammenfassung, Übersetzung (erweiterbar)
+- Verbesserte Agenten-Suche (strukturierte Platzhalter-Ergebnisse, leicht durch echte API ersetzbar)
+- Täglicher Report: Checkbox in den Einstellungen – zeigt beim Start eine Zusammenfassung
 
 ## Empfohlene Absicherung
 
