@@ -19,8 +19,12 @@ Einheitliches, lokal laufendes Desktop-Dashboard für den Verbrauch und die Rest
   - Verbrauchscharts der letzten Tage
   - Budget-Fortschrittsbalken mit Farbwarnung
   - Gesamt- und Agenten-Kosten
+- **Remote AI-Server**:
+  - Ollama und SSH (nvidia-smi)
+  - Multi-GPU-Anzeige mit Auslastung und VRAM
+  - Auslastungs-Historie (Mini-Chart)
+  - Schnellaktion: Modell stoppen
 - **Projekte / Tags** zur internen Verbrauchszuordnung
-- **Remote AI-Server** (Ollama + SSH)
 - **Team & Enterprise** mit Rollen und Sync
 - **Sicherheit**: Master-Passwort, Auto-Lock, Always-on-top
 - Kosten-Alarme, Prognose, Budgets, System-Tray, Export/Import
@@ -42,6 +46,12 @@ npm run electron:dev
 3. Anbieter und Modell wählen (API-Key in den Einstellungen hinterlegen)
 4. Im Chat-Bereich mit dem Agenten sprechen (mehrere Sessions möglich)
 5. Kosten und Verlauf pro Session sehen
+
+## Remote-Server
+
+1. Reiter **Remote** öffnen
+2. Ollama-URL oder SSH-Zugangsdaten hinterlegen
+3. Status aktualisieren – GPUs, Modelle und Historie werden angezeigt
 
 ## Team-Synchronisation (optional)
 
