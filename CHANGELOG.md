@@ -9,7 +9,7 @@
 - **SSH-Remote-Status** mit nvidia-smi und CPU-Abfrage
 - **Vollständiges Preload** mit allen API-Methoden
 - **AgentForm** und **RemoteForm** in die UI eingebunden
-- **SettingsPanel** für API-Keys, Budgets und Master-Passwort
+- **SettingsPanel** vollständig in den Sicherheit-Tab integriert (API-Keys, Budgets, Master-Passwort)
 - **Session-Historie** wird im Chat angezeigt
 - Chat-Historie wird in Sessions gespeichert
 - **Vollständige UI** mit allen Tabs und Funktionen
@@ -23,3 +23,4 @@
 ### Fixed
 - Fragmentierte Dateien durch Teilstücke bereinigt
 - Fehlende Tabs und Buttons in der UI wiederhergestellt
+- SettingsPanel war vorhanden, aber nicht eingebunden
