@@ -165,13 +165,31 @@ ipcMain.handle('fetch-usage', async (_, provider: string, key: string, extra?: a
   } catch (err: any) { return { success: false, error: err.message, spent: 0, remaining: null } }
 })
 
-// ===== AI AGENTS =====
+ipcMain.handle('get-forecast', () => {
+  const history: any[] = store.get('history', []) as any[]
+  const now = Date.now()
+  const dayMs = 24 * 60 * 60 * 1000
+  const last7 = history.filter(h => now - new Date(h.timestamp).getTime() < 7 * dayMs)
+  const byProvider: any = {}
+  last7.forEach(h => {
+    if (!byProvider[h.provider]) byProvider[h.provider] = 0
+    byProvider[h.provider] += h.spent || 0
+  })
+  const forecast: any = {}
+  Object.keys(byProvider).forEach(p => {
+    const daily = byProvider[p] / 7
+    forecast[p] = { daily, weekly: daily * 7, monthly: daily * 30 }
+  })
+  return forecast
+})
+
+// ===== AI AGENTS (erweitert) =====
 ipcMain.handle('get-agents', () => store.get('agents', []))
 ipcMain.handle('save-agents', (_, agents) => { store.set('agents', agents); return true })
 ipcMain.handle('get-agent-sessions', () => store.get('agentSessions', {}))
 ipcMain.handle('save-agent-sessions', (_, sessions) => { store.set('agentSessions', sessions); return true })
 
-ipcMain.handle('run-agent', async (_, { agentId, prompt, provider, model }: any) => {
+ipcMain.handle('run-agent', async (_, { agentId, prompt, provider, model, sessionId, variables }: any) => {
   const agents: any[] = store.get('agents', []) as any[]
   const agent = agents.find(a => a.id === agentId)
   if (!agent) return { success: false, error: 'Agent nicht gefunden' }
@@ -180,11 +198,18 @@ ipcMain.handle('run-agent', async (_, { agentId, prompt, provider, model }: any)
   const key = keys[provider] || keys[agent.provider]
   if (!key && (provider || agent.provider) !== 'ollama') return { success: false, error: 'Kein API-Key für diesen Anbieter' }
 
-  const system = agent.systemPrompt || 'Du bist ein hilfreicher Assistent.'
+  let system = agent.systemPrompt || 'Du bist ein hilfreicher Assistent.'
+  if (variables && typeof variables === 'object') {
+    Object.keys(variables).forEach(k => {
+      system = system.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), variables[k])
+    })
+  }
+
   const messages = [{ role: 'system', content: system }, { role: 'user', content: prompt }]
 
   try {
     let responseText = ''
+    let estimatedCost = 0
     const usedProvider = provider || agent.provider || 'openai'
     const usedModel = model || agent.model || 'gpt-4o-mini'
 
@@ -196,6 +221,7 @@ ipcMain.handle('run-agent', async (_, { agentId, prompt, provider, model }: any)
       })
       const data = await res.json()
       responseText = data.message?.content || 'Keine Antwort'
+      estimatedCost = 0
     } else if (usedProvider === 'anthropic') {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -204,6 +230,9 @@ ipcMain.handle('run-agent', async (_, { agentId, prompt, provider, model }: any)
       })
       const data = await res.json()
       responseText = data.content?.[0]?.text || 'Keine Antwort'
+      const inputTokens = data.usage?.input_tokens || 0
+      const outputTokens = data.usage?.output_tokens || 0
+      estimatedCost = (inputTokens * 0.000003) + (outputTokens * 0.000015)
     } else {
       const base = usedProvider === 'openrouter' ? 'https://openrouter.ai/api/v1' :
                    usedProvider === 'groq' ? 'https://api.groq.com/openai/v1' :
@@ -216,25 +245,36 @@ ipcMain.handle('run-agent', async (_, { agentId, prompt, provider, model }: any)
       })
       const data = await res.json()
       responseText = data.choices?.[0]?.message?.content || 'Keine Antwort'
+      const tokens = data.usage?.total_tokens || 0
+      estimatedCost = tokens * 0.000002
     }
 
     const sessions: any = store.get('agentSessions', {})
-    if (!sessions[agentId]) sessions[agentId] = []
-    sessions[agentId].push({ role: 'user', content: prompt, ts: new Date().toISOString() })
-    sessions[agentId].push({ role: 'assistant', content: responseText, ts: new Date().toISOString() })
+    const sid = sessionId || 'default'
+    if (!sessions[agentId]) sessions[agentId] = {}
+    if (!sessions[agentId][sid]) sessions[agentId][sid] = []
+    sessions[agentId][sid].push({ role: 'user', content: prompt, ts: new Date().toISOString(), cost: 0 })
+    sessions[agentId][sid].push({ role: 'assistant', content: responseText, ts: new Date().toISOString(), cost: estimatedCost })
     store.set('agentSessions', sessions)
 
-    return { success: true, response: responseText }
+    const costs: any = store.get('agentCosts', {})
+    if (!costs[agentId]) costs[agentId] = 0
+    costs[agentId] += estimatedCost
+    store.set('agentCosts', costs)
+
+    return { success: true, response: responseText, cost: estimatedCost }
   } catch (err: any) {
     return { success: false, error: err.message }
   }
 })
 
+ipcMain.handle('get-agent-costs', () => store.get('agentCosts', {}))
+
 // Projects
 ipcMain.handle('get-projects', () => store.get('projects', []))
 ipcMain.handle('save-projects', (_, projects) => { store.set('projects', projects); return true })
 
-// Remote, Teams, Sync, Export (core handlers remain functional)
+// Remote, Teams, Sync, Export
 ipcMain.handle('get-remote-servers', () => store.get('remoteServers', []))
 ipcMain.handle('save-remote-servers', (_, servers) => { store.set('remoteServers', servers); return true })
 ipcMain.handle('get-teams', () => store.get('teams', []))
@@ -251,7 +291,7 @@ ipcMain.handle('get-sync-settings', () => store.get('syncSettings', { url: '', t
 ipcMain.handle('save-sync-settings', (_, s) => { store.set('syncSettings', s); return true })
 
 ipcMain.handle('export-settings', async () => {
-  const data = { apiKeys: store.get('apiKeys', {}), agents: store.get('agents', []), teams: store.get('teams', []) }
+  const data = { apiKeys: store.get('apiKeys', {}), agents: store.get('agents', []), teams: store.get('teams', []), agentSessions: store.get('agentSessions', {}) }
   return JSON.stringify(data, null, 2)
 })
 
@@ -260,6 +300,7 @@ ipcMain.handle('import-settings', async (_, json: string) => {
     const data = JSON.parse(json)
     if (data.apiKeys) store.set('apiKeys', data.apiKeys)
     if (data.agents) store.set('agents', data.agents)
+    if (data.agentSessions) store.set('agentSessions', data.agentSessions)
     return { success: true }
   } catch { return { success: false } }
 })
